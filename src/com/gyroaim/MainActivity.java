@@ -314,6 +314,12 @@ public class MainActivity extends Activity {
                 showGamePicker();
             }
         });
+
+        SharedPreferences prefsGuide = getSharedPreferences("gyroaim", MODE_PRIVATE);
+        if (!prefsGuide.getBoolean("guide_seen", false)) {
+            prefsGuide.edit().putBoolean("guide_seen", true).apply();
+            showFirstRunGuide();
+        }
     }
 
     private void setZone(float x, float y) {
@@ -425,6 +431,27 @@ public class MainActivity extends Activity {
         recreate();
         OverlayService.refreshUi();
         Toast.makeText(this, "Профиль применён", Toast.LENGTH_SHORT).show();
+    }
+
+    /** One-time setup guide: the 3 permissions that are mandatory for tilt control. */
+    private void showFirstRunGuide() {
+        new AlertDialog.Builder(this)
+                .setTitle("Gyro Aim — первая настройка")
+                .setMessage(
+                        "Наклон телефона будет поворачивать камеру в Minecraft (включая неофициальные сборки).\n\n" +
+                        "1) Включи «Gyro Aim» в Спец. возможностях — без этого свайпы не отправляются.\n" +
+                        "   Если переключатель не включается: настройки приложения → ⋮ → «Разрешить ограниченные настройки».\n" +
+                        "2) Разреши «Поверх других приложений».\n" +
+                        "3) Нажми «Запустить плавающую кнопку» и открой игру — гиро включится сам.\n\n" +
+                        "Если камера крутится не в ту сторону: кнопки «⇄ X» / «⇅ Y» в уведомлении.")
+                .setPositiveButton("Открыть спец. возможности", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                        Toast.makeText(this, "Найди 'Gyro Aim' и включи его", Toast.LENGTH_LONG).show();
+                    } catch (Exception ignored) {}
+                })
+                .setNegativeButton("Позже", null)
+                .show();
     }
 
     private void updateStatus() {
