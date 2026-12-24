@@ -21,7 +21,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Камера в Minecraft от наклона самого телефона  •  v1.2"
+            android:text="Камера в Minecraft от наклона самого телефона  •  v1.3"
             android:textColor="#9CC9FF"
             android:textSize="14sp"
             android:paddingTop="4dp"
@@ -72,6 +72,13 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="Остановить" />
+
+        <Button
+            android:id="@+id/btnDiag"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="🛠 Диагностика датчика" />
 
         <TextView
             android:layout_width="match_parent"
@@ -198,6 +205,73 @@
             android:layout_height="wrap_content"
             android:text="Инвертировать вертикаль (вверх/вниз)"
             android:textColor="#FFFFFF" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Положение зоны свайпа (если камера не крутится)"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:paddingTop="16dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Горизонталь: 0.50 = центр, 0.70 = правая часть экрана"
+            android:textColor="#AAB7C4"
+            android:textSize="13sp" />
+
+        <SeekBar
+            android:id="@+id/areaXSeek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="80"
+            android:progress="53" />
+
+        <TextView
+            android:id="@+id/areaXLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="0.68"
+            android:textColor="#D7E7F7"
+            android:textSize="14sp" />
+
+        <SeekBar
+            android:id="@+id/areaYSeek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="80"
+            android:progress="33" />
+
+        <TextView
+            android:id="@+id/areaYLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="0.48"
+            android:textColor="#D7E7F7"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnPresetFast"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Профиль: быстрый поворот" />
+
+        <Button
+            android:id="@+id/btnPresetBalanced"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Профиль: сбалансированный" />
+
+        <Button
+            android:id="@+id/btnPresetPrecise"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Профиль: точный прицел" />
 
         <CheckBox
             android:id="@+id/onlyMc"

@@ -30,6 +30,10 @@ public class MainActivity extends Activity {
     private SeekBar sensYSeek;
     private SeekBar deadzoneSeek;
     private SeekBar smoothingSeek;
+    private SeekBar areaXSeek;
+    private SeekBar areaYSeek;
+    private TextView areaXLabel;
+    private TextView areaYLabel;
     private CheckBox invertX;
     private CheckBox invertY;
     private CheckBox onlyMc;
@@ -53,6 +57,10 @@ public class MainActivity extends Activity {
         smoothingSeek = findViewById(R.id.smoothingSeek);
         invertX = findViewById(R.id.invertX);
         invertY = findViewById(R.id.invertY);
+        areaXSeek = findViewById(R.id.areaXSeek);
+        areaYSeek = findViewById(R.id.areaYSeek);
+        areaXLabel = findViewById(R.id.areaXLabel);
+        areaYLabel = findViewById(R.id.areaYLabel);
         onlyMc = findViewById(R.id.onlyMc);
         autoMc = findViewById(R.id.autoMc);
 
@@ -77,6 +85,28 @@ public class MainActivity extends Activity {
 
         smoothingSeek.setProgress(Math.max(0, Math.min(20, Math.round((smoothing - 0.05f) / 0.05f))));
         smoothingLabel.setText(String.format("%.2f", smoothing));
+
+        float areaX = prefs.getFloat("area_x", 0.68f);
+        float areaY = prefs.getFloat("area_y", 0.48f);
+        areaXSeek.setProgress(Math.round(areaX * 100));
+        areaXLabel.setText(String.format("%.2f", areaX));
+        areaYSeek.setProgress(Math.round(areaY * 100));
+        areaYLabel.setText(String.format("%.2f", areaY));
+
+        areaXSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean u) {
+                float v = p / 100f;
+                areaXLabel.setText(String.format("%.2f", v));
+                prefs.edit().putFloat("area_x", v).apply();
+            }
+        });
+        areaYSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean u) {
+                float v = p / 100f;
+                areaYLabel.setText(String.format("%.2f", v));
+                prefs.edit().putFloat("area_y", v).apply();
+            }
+        });
 
         invertX.setChecked(prefs.getBoolean("invert_x", false));
         invertY.setChecked(prefs.getBoolean("invert_y", false));
@@ -174,6 +204,14 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Gyro Aim остановлен", Toast.LENGTH_SHORT).show();
         });
 
+        findViewById(R.id.btnDiag).setOnClickListener(v -> {
+            startActivity(new Intent(this, DiagnosticsActivity.class));
+        });
+
+        findViewById(R.id.btnPresetFast).setOnClickListener(v -> applyPreset(2.0f, 1.0f, 1.0f, 0.06f, 0.35f));
+        findViewById(R.id.btnPresetBalanced).setOnClickListener(v -> applyPreset(1.0f, 1.0f, 1.0f, 0.08f, 0.55f));
+        findViewById(R.id.btnPresetPrecise).setOnClickListener(v -> applyPreset(0.6f, 0.7f, 0.7f, 0.10f, 0.80f));
+
         findViewById(R.id.btnOpenMc).setOnClickListener(v -> {
             Intent launch = getPackageManager().getLaunchIntentForPackage("com.mojang.minecraftpe");
             if (launch != null) startActivity(launch);
@@ -185,6 +223,19 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateStatus();
+    }
+
+    private void applyPreset(float main, float x, float y, float dz, float sm) {
+        SharedPreferences.Editor e = getSharedPreferences("gyroaim", MODE_PRIVATE).edit();
+        e.putFloat("sensitivity", main)
+         .putFloat("sens_x", x)
+         .putFloat("sens_y", y)
+         .putFloat("deadzone", dz)
+         .putFloat("smoothing", sm)
+         .apply();
+        recreate();
+        OverlayService.refreshUi();
+        Toast.makeText(this, "Профиль применён", Toast.LENGTH_SHORT).show();
     }
 
     private void updateStatus() {
