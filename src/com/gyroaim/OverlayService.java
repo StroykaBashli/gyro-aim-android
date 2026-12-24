@@ -700,6 +700,14 @@ public class OverlayService extends Service implements SensorEventListener {
     public void onAccuracyChanged(Sensor sensor, int accuracy) { }
 
     @Override
+    public void onTrimMemory(int level) {
+        if (level >= TRIM_MEMORY_RUNNING_CRITICAL) {
+            GyroAimService.logGesture("оверлей: нехватка памяти (" + level + ")");
+        }
+        super.onTrimMemory(level);
+    }
+
+    @Override
     public void onDestroy() {
         instance = null;
         if (screenReceiverRegistered) {

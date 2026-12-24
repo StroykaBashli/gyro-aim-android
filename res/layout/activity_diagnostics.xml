@@ -50,6 +50,14 @@
             android:text="Тест: свайп вверх (через 3 сек, в MC)" />
 
         <Button
+            android:id="@+id/btnRestartService"
+            style="@style/GyroButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Перезапустить сервис" />
+
+        <Button
             android:id="@+id/btnCalibrate"
             style="@style/GyroButton"
             android:layout_width="match_parent"

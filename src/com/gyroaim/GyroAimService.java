@@ -3,6 +3,7 @@ package com.gyroaim;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Path;
 import android.os.Build;
 import android.util.DisplayMetrics;
@@ -27,7 +28,10 @@ public class GyroAimService extends AccessibilityService {
     private static int cancelStreak = 0;
     private static long cancelStreakStartMs = 0L;
     private static float gestureDurationBoost = 1f;
-    private static int minGestureGapMs = 9;
+    private static int minGestureGapMs = 12;
+    private static long lastAutoStartAttemptMs = 0L;
+    private static long autoStartWindowStartMs = 0L;
+    private static int autoStartAttempts = 0;
     private static final java.util.ArrayDeque<String> gestureLog = new java.util.ArrayDeque<>();
 
     // Settings controlled by preferences / notification actions
@@ -86,7 +90,7 @@ public class GyroAimService extends AccessibilityService {
         minGestureGapMs = detectGestureGapMs();
         resetGestureState();
         refreshForegroundPackage();
-        autoStartOverlayIfNeeded();
+        ensureOverlayRunning(this);
     }
 
     /** Match gesture cadence to the actual panel refresh rate (90 Hz on Redmi Note 12). */
@@ -100,21 +104,39 @@ public class GyroAimService extends AccessibilityService {
         return DeviceProfile.recommendedGestureIntervalMs(60f);
     }
 
-    /** Resume the floating button automatically after service restart / phone reboot. */
-    private void autoStartOverlayIfNeeded() {
+    /**
+     * Self-healing: HyperOS 2 can kill the overlay service while a game is running.
+     * Bring it back on accessibility events / reconnect, throttled to avoid a restart loop.
+     */
+    public static void ensureOverlayRunning(android.content.Context ctx) {
         try {
-            android.content.SharedPreferences p = getSharedPreferences("gyroaim", MODE_PRIVATE);
+            SharedPreferences p = ctx.getSharedPreferences("gyroaim", MODE_PRIVATE);
             if (!p.getBoolean("autostart_overlay", false)) return;
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M
-                    && !android.provider.Settings.canDrawOverlays(this)) return;
             if (OverlayService.isRunning()) return;
-            Intent i = new Intent(this, OverlayService.class);
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForegroundService(i);
-            } else {
-                startService(i);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    && !android.provider.Settings.canDrawOverlays(ctx)) return;
+            long now = System.currentTimeMillis();
+            if (now - lastAutoStartAttemptMs < 8000L) return;
+            if (now - autoStartWindowStartMs > 60000L) {
+                autoStartWindowStartMs = now;
+                autoStartAttempts = 0;
             }
-        } catch (Exception ignored) {}
+            if (autoStartAttempts >= 4) {
+                logGesture("автоподъём отключён: слишком частые убийства системой");
+                return;
+            }
+            lastAutoStartAttemptMs = now;
+            autoStartAttempts++;
+            logGesture("автоподъём сервиса (#" + autoStartAttempts + ")");
+            Intent i = new Intent(ctx, OverlayService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ctx.startForegroundService(i);
+            } else {
+                ctx.startService(i);
+            }
+        } catch (Exception e) {
+            logGesture("автоподъём не удался: " + e.getClass().getSimpleName());
+        }
     }
 
     /** Detect current foreground window immediately when the accessibility service connects. */
@@ -162,6 +184,7 @@ public class GyroAimService extends AccessibilityService {
             } else {
                 setForegroundPackage(pkg.toString());
             }
+            ensureOverlayRunning(this);
         }
     }
 
@@ -225,6 +248,14 @@ public class GyroAimService extends AccessibilityService {
 
     private static volatile boolean lastForegroundIsMinecraft = false;
     private static volatile String lastForegroundPackage = "";
+
+    @Override
+    public void onTrimMemory(int level) {
+        if (level >= TRIM_MEMORY_RUNNING_CRITICAL) {
+            logGesture("система просит память (level " + level + ")");
+        }
+        super.onTrimMemory(level);
+    }
 
     @Override
     public void onInterrupt() {

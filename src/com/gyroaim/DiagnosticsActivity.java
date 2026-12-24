@@ -1,6 +1,7 @@
 package com.gyroaim;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -37,6 +38,16 @@ public class DiagnosticsActivity extends Activity implements SensorEventListener
         gyro = sensorManager != null ? sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE) : null;
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
+        findViewById(R.id.btnRestartService).setOnClickListener(v -> {
+            getSharedPreferences("gyroaim", MODE_PRIVATE)
+                    .edit().putBoolean("autostart_overlay", true).apply();
+            stopService(new Intent(this, OverlayService.class));
+            Intent i = new Intent(this, OverlayService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i);
+            else startService(i);
+            Toast.makeText(this, "Сервис перезапущен", Toast.LENGTH_SHORT).show();
+            handler.postDelayed(this::renderStatic, 400);
+        });
         findViewById(R.id.btnCalibrate).setOnClickListener(v -> {
             if (!OverlayService.isRunning()) {
                 Toast.makeText(this, "Сначала запусти плавающую кнопку", Toast.LENGTH_LONG).show();
