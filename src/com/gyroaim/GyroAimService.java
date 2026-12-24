@@ -109,7 +109,13 @@ public class GyroAimService extends AccessibilityService {
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             CharSequence pkg = event.getPackageName();
-            setForegroundPackage(pkg != null ? pkg.toString() : "");
+            if (pkg == null || pkg.length() == 0) {
+                // Some fullscreen games emit state changes without a package name;
+                // fall back to the interactive window list rather than going stale.
+                refreshForegroundPackage();
+            } else {
+                setForegroundPackage(pkg.toString());
+            }
         }
     }
 

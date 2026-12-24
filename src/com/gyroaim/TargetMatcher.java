@@ -46,8 +46,9 @@ public final class TargetMatcher {
     /** Does a comma-separated list of package names contain this exact package? */
     public static boolean containsToken(String csv, String token) {
         if (csv == null || csv.isEmpty() || token == null || token.isEmpty()) return false;
+        String needle = token.toLowerCase(Locale.ROOT);
         for (String part : csv.split(",")) {
-            if (token.equals(part.trim())) return true;
+            if (needle.equals(part.trim().toLowerCase(Locale.ROOT))) return true;
         }
         return false;
     }

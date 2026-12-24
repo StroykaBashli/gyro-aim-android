@@ -267,6 +267,11 @@ public class GyroMathTest {
         moving[3] = new float[]{1.2f, -0.01f, 0f};
         ok(!GyroCalibration.isStableWindow(moving, 8, 0.30f), "moving window rejected");
         ok(!GyroCalibration.isStableWindow(still, 16, 0.30f), "too few samples rejected");
+
+        ok(TargetMatcher.containsToken(" COM.XYZ.Game , net.kdt.pojavlaunch ", "com.xyz.game"),
+                "containsToken tolerant to case and spaces");
+        ok(TargetMatcher.shouldDispatch(true, "COM.XYZ.GAME", "", "com.xyz.game"),
+                "candidate matching case-insensitive");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);
