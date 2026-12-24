@@ -59,6 +59,13 @@ for path in glob.glob(SRC + "/*.java"):
     if "requestCalibration" in open(path).read():
         errors.append("Calibration entry outside Diagnostics: " + path.split("/")[-1])
 
+# No stale in-game calibration hints in UI strings
+for path in glob.glob(RES + "/layout/*.xml") + glob.glob(SRC + "/*.java"):
+    text = open(path).read()
+    for stale in ("двойной тап — калибровка", "2x-калибр"):
+        if stale in text:
+            errors.append("Stale calibration hint %r in %s" % (stale, path.split("/")[-1]))
+
 if errors:
     print("INVARIANT FAILURES:")
     for e in errors:

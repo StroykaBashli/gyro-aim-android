@@ -3,6 +3,7 @@ import com.gyroaim.GyroCalibration;
 import com.gyroaim.GyroFusion;
 import com.gyroaim.TargetMatcher;
 import com.gyroaim.SwipeZones;
+import com.gyroaim.DeviceProfile;
 
 public class GyroMathTest {
     static int passed = 0;
@@ -304,6 +305,22 @@ public class GyroMathTest {
         eq(GyroMath.cancelDurationBoost(3), 1.75f, 0.001f, "cancel boost three");
         eq(GyroMath.cancelDurationBoost(20), 1.75f, 0.001f, "cancel boost capped");
         eq(GyroMath.cancelDurationBoost(-5), 1f, 0.001f, "cancel boost negative");
+
+        // DeviceProfile: Redmi Note 12 / HyperOS 2 tuning
+        ok(DeviceProfile.isXiaomi("Xiaomi"), "Xiaomi detected");
+        ok(DeviceProfile.isXiaomi("Redmi"), "Redmi detected");
+        ok(DeviceProfile.isXiaomi("POCO"), "POCO detected");
+        ok(!DeviceProfile.isXiaomi("Samsung"), "non-Xiaomi rejected");
+        eq(DeviceProfile.recommendedGestureIntervalMs(90f), 9f, 0.01f, "90 Hz gesture gap 9 ms");
+        eq(DeviceProfile.recommendedGestureIntervalMs(60f), 15f, 0.01f, "60 Hz gesture gap 15 ms");
+        eq(DeviceProfile.recommendedGestureIntervalMs(120f), 8f, 0.01f, "120 Hz gesture gap clamped 8 ms");
+        eq(DeviceProfile.recommendedGestureIntervalMs(0f), 15f, 0.01f, "invalid refresh falls back to 60 Hz");
+        eq(DeviceProfile.recommendedSensorRate(true, 90f), DeviceProfile.RATE_MAX, 0.01f, "Redmi 90 Hz max sensor rate");
+        eq(DeviceProfile.recommendedSensorRate(false, 60f), DeviceProfile.RATE_GAME, 0.01f, "generic 60 Hz game sensor rate");
+        eq(DeviceProfile.recommendedSmoothing(true, 90f), 0.45f, 0.001f, "Redmi low-latency smoothing");
+        eq(DeviceProfile.recommendedDeadzone(true, 90f), 0.07f, 0.001f, "Redmi deadzone");
+        ok(DeviceProfile.isHyperOs2("OS2.0.1.0", "OS2.0.1"), "HyperOS 2 detected");
+        ok(!DeviceProfile.isHyperOs2("OS1.0.2", "OS1.0.2"), "HyperOS 1 not confused with 2");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

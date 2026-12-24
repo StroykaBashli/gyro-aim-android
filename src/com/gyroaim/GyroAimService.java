@@ -27,6 +27,7 @@ public class GyroAimService extends AccessibilityService {
     private static int cancelStreak = 0;
     private static long cancelStreakStartMs = 0L;
     private static float gestureDurationBoost = 1f;
+    private static int minGestureGapMs = 9;
     private static final java.util.ArrayDeque<String> gestureLog = new java.util.ArrayDeque<>();
 
     // Settings controlled by preferences / notification actions
@@ -81,9 +82,21 @@ public class GyroAimService extends AccessibilityService {
     public void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        minGestureGapMs = detectGestureGapMs();
         resetGestureState();
         refreshForegroundPackage();
         autoStartOverlayIfNeeded();
+    }
+
+    /** Match gesture cadence to the actual panel refresh rate (90 Hz on Redmi Note 12). */
+    private int detectGestureGapMs() {
+        try {
+            android.view.Display d = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? getDisplay()
+                    : ((android.view.WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay();
+            if (d != null) return DeviceProfile.recommendedGestureIntervalMs(d.getRefreshRate());
+        } catch (Exception ignored) {}
+        return DeviceProfile.recommendedGestureIntervalMs(60f);
     }
 
     /** Resume the floating button automatically after service restart / phone reboot. */
@@ -263,7 +276,7 @@ public class GyroAimService extends AccessibilityService {
         float dy = pendingDy;
         if (Math.abs(dx) < 1.0f && Math.abs(dy) < 1.0f) return;
 
-        if (now - lastGestureMs < 8) return;
+        if (now - lastGestureMs < minGestureGapMs) return;
 
         pendingDx = 0f;
         pendingDy = 0f;

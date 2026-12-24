@@ -21,7 +21,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Камера в Minecraft от наклона самого телефона  •  v2.6"
+            android:text="Камера в Minecraft от наклона самого телефона  •  v4.0"
             android:textColor="#9CC9FF"
             android:textSize="14sp"
             android:paddingTop="4dp"
@@ -105,6 +105,51 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="🛠 Диагностика датчика" />
+
+        <LinearLayout
+            android:id="@+id/xiaomiCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:background="@drawable/card_accent"
+            android:padding="14dp"
+            android:layout_marginTop="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="⚙ Оптимизация под Redmi / HyperOS 2"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                android:textSize="16sp"
+                android:paddingBottom="6dp" />
+
+            <TextView
+                android:id="@+id/xiaomiHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#E6F1FF"
+                android:textSize="13sp"
+                android:lineSpacingExtra="3dp"
+                android:text="HyperOS 2 может замораживать фоновый сервис во время игры. Открой обе настройки один раз:«Без ограничений» по батарее и «Автозапуск». В Game Turbo отключи «Запрет оверлеев»/«Чистый экран», если плавающая кнопка скрывается." />
+
+            <Button
+                style="@style/GyroButton"
+                android:id="@+id/btnBattery"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Батарея: без ограничений" />
+
+            <Button
+                style="@style/GyroButton"
+                android:id="@+id/btnAutostart"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Автозапуск в HyperOS" />
+        </LinearLayout>
 
         <TextView
             style="@style/GyroHeader"
@@ -465,7 +510,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="1) Включи пункты 1 и 2.\n2) Нажми «Запустить плавающую кнопку».\n3) Открой свою версию Minecraft (сенсорное управление).\n4) Нажми плавающую кнопку — «ГИРО: ВКЛ».\n5) Поворачивай/наклоняй сам телефон — камера поворачивается.\n\nКнопка:\n• Тап — вкл/пауза\n• Двойной тап — калибровка смещения гироскопа (держи неподвижно ~1 сек, убирает дрейф)\n• Долгое нажатие — закрыть\n• Перетаскивание — переместить\n\nВ уведомлении: ВКЛ/Пауза, Стоп, «⇄ X» и «⇅ Y» (сменить направление не выходя из игры), «Калибр» (сбросить дрейф, держи телефон неподвижно ~1 сек)."
+            android:text="1) Включи пункты 1 и 2 (на Redmi/HyperOS ещё «Батарея» и «Автозапуск»).\n2) Нажми «Запустить плавающую кнопку».\n3) Открой свою версию Minecraft (сенсорное управление).\n4) Гиро включится сам — зелёная кнопка «ГИРО: ВКЛ».\n5) Поворачивай/наклоняй сам телефон — камера поворачивается.\n\nКнопка:\n• Тап — вкл/пауза\n• Долгое нажатие — закрыть\n• Перетаскивание — переместить\n\nВ уведомлении: «Пауза/ВКЛ», «Управление» (⇄ X, ⇅ Y, пауза) и «Стоп».\nКалибровка не запускается при старте и в игре; при необходимости она есть в «🛠 Диагностика датчика»."
             android:background="@drawable/card"
             android:textColor="#C7D5E3"
             android:textSize="13sp"

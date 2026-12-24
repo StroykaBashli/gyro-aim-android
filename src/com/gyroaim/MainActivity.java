@@ -15,6 +15,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.PowerManager;
+import android.view.Display;
 import android.os.Looper;
 import android.provider.Settings;
 import android.widget.Button;
@@ -99,6 +101,11 @@ public class MainActivity extends Activity {
         autoMc = findViewById(R.id.autoMc);
 
         SharedPreferences prefs = getSharedPreferences("gyroaim", MODE_PRIVATE);
+        boolean xiaomi = DeviceProfile.isXiaomi(Build.MANUFACTURER)
+                || DeviceProfile.isXiaomi(Build.BRAND);
+        float refreshHz = getRefreshRate();
+        applyDeviceTuning(prefs, xiaomi, refreshHz);
+        setupXiaomiPanel(xiaomi, refreshHz);
         detectGameCandidates(prefs);
         float sens = prefs.getFloat("sensitivity", 1.0f);
         float sensX = prefs.getFloat("sens_x", 1.0f);
@@ -301,6 +308,9 @@ public class MainActivity extends Activity {
             startActivity(new Intent(this, DiagnosticsActivity.class));
         });
 
+        findViewById(R.id.btnBattery).setOnClickListener(v -> openBatteryWhitelist());
+        findViewById(R.id.btnAutostart).setOnClickListener(v -> openAutostartSettings());
+
         findViewById(R.id.btnPresetFast).setOnClickListener(v -> applyPreset(2.0f, 1.0f, 1.0f, 0.06f, 0.35f));
         findViewById(R.id.btnPresetBalanced).setOnClickListener(v -> applyPreset(1.0f, 1.0f, 1.0f, 0.08f, 0.55f));
         findViewById(R.id.btnPresetPrecise).setOnClickListener(v -> applyPreset(0.6f, 0.7f, 0.7f, 0.10f, 0.80f));
@@ -322,6 +332,90 @@ public class MainActivity extends Activity {
             prefsGuide.edit().putBoolean("guide_seen", true).apply();
             showFirstRunGuide();
         }
+    }
+
+    private float getRefreshRate() {
+        try {
+            Display d = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? getDisplay()
+                    : ((android.view.WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay();
+            if (d != null) return d.getRefreshRate();
+        } catch (Exception ignored) {}
+        return 60f;
+    }
+
+    /** One-time device-tuned defaults; never overwrites user choices on later launches. */
+    private void applyDeviceTuning(SharedPreferences prefs, boolean xiaomi, float refreshHz) {
+        if (prefs.getBoolean("device_tuned", false)) return;
+        int rate = DeviceProfile.recommendedSensorRate(xiaomi, refreshHz);
+        float sm = DeviceProfile.recommendedSmoothing(xiaomi, refreshHz);
+        float dz = DeviceProfile.recommendedDeadzone(xiaomi, refreshHz);
+        prefs.edit()
+                .putInt("sensor_rate", rate)
+                .putFloat("smoothing", sm)
+                .putFloat("deadzone", dz)
+                .putBoolean("device_tuned", true)
+                .apply();
+        if (xiaomi) {
+            Toast.makeText(this, "Применены настройки для HyperOS: макс. частота датчика, низкая задержка", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void setupXiaomiPanel(boolean xiaomi, float refreshHz) {
+        android.view.View card = findViewById(R.id.xiaomiCard);
+        if (!xiaomi) return;
+        card.setVisibility(android.view.View.VISIBLE);
+        String os = readSystemProperty("ro.mi.os.version.incremental");
+        String display = Build.DISPLAY;
+        boolean hyper2 = DeviceProfile.isHyperOs2(os, display);
+        ((TextView) findViewById(R.id.xiaomiHint)).setText(
+                (hyper2 ? "Обнаружена HyperOS 2 · " : "Обнаружено устройство Xiaomi/Redmi · ")
+                + String.format("%.0f Гц экран.\n", refreshHz)
+                + "HyperOS замораживает фоновые службы и может скрывать оверлей в игре. "
+                + "Нажми обе кнопки: «Без ограничений» по батарее и «Автозапуск». "
+                + "В Game Turbo отключи «Чистый экран»/запрет плавающих окон, если кнопка пропадает.");
+    }
+
+    private static String readSystemProperty(String key) {
+        try {
+            Class<?> sp = Class.forName("android.os.SystemProperties");
+            return String.valueOf(sp.getMethod("get", String.class).invoke(null, key));
+        } catch (Exception ignored) { return ""; }
+    }
+
+    /** Whitelist Gyro Aim from HyperOS / Android battery restrictions. */
+    private void openBatteryWhitelist() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) {
+            Toast.makeText(this, "Без ограничений уже включено ✅", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            openAppDetails();
+        }
+    }
+
+    /** Xiaomi autostart management (component differs between MIUI and HyperOS 2). */
+    private void openAutostartSettings() {
+        try {
+            Intent i = new Intent("miui.intent.action.APP_PERM_EDITOR")
+                    .setClassName("com.miui.securitycenter",
+                            "com.miui.permcenter.autostart.AutoStartManagementActivity")
+                    .putExtra("extra_pkgname", getPackageName());
+            startActivity(i);
+        } catch (Exception e) {
+            openAppDetails();
+        }
+    }
+
+    private void openAppDetails() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) {}
     }
 
     private void setZone(float x, float y) {
@@ -445,7 +539,10 @@ public class MainActivity extends Activity {
                         "   Если переключатель не включается: настройки приложения → ⋮ → «Разрешить ограниченные настройки».\n" +
                         "2) Разреши «Поверх других приложений».\n" +
                         "3) Нажми «Запустить плавающую кнопку» и открой игру — гиро включится сам.\n\n" +
-                        "Если камера крутится не в ту сторону: кнопки «⇄ X» / «⇅ Y» в уведомлении.")
+                        (DeviceProfile.isXiaomi(Build.MANUFACTURER) || DeviceProfile.isXiaomi(Build.BRAND)
+                                ? "Для Redmi/HyperOS 2 дополнительно нажми «Батарея: без ограничений» и «Автозапуск» в карточке ниже.\n\n"
+                                : "") +
+                        "Если камера крутится не в ту сторону: кнопки «⇄ X» / «⇅ Y» в окне «Управление».")
                 .setPositiveButton("Открыть спец. возможности", (d, w) -> {
                     try {
                         startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
@@ -461,7 +558,12 @@ public class MainActivity extends Activity {
         boolean acc = GyroAimService.isConnected();
         boolean running = OverlayService.isRunning();
         boolean enabled = GyroAimService.isEnabled();
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        boolean batteryOk = pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
         String s = "Статус:\n";
+        if (DeviceProfile.isXiaomi(Build.MANUFACTURER) || DeviceProfile.isXiaomi(Build.BRAND)) {
+            s += "• Батарея без ограничений: " + (batteryOk ? "✅ да" : "❌ нет (кнопка ниже)") + "\n";
+        }
         s += "• Спец. возможности: " + (acc ? "✅ ВКЛ" : "❌ ВЫКЛ (нужно включить)") + "\n";
         s += "• Поверх других окон: " + (overlay ? "✅ ДА" : "❌ НЕТ") + "\n";
         s += "• Сервис: " + (running ? "✅ запущен" : "⏹ остановлен") + "\n";
@@ -483,6 +585,10 @@ public class MainActivity extends Activity {
             readinessText.setBackgroundColor(0xFFB26A00);
             StringBuilder missing = new StringBuilder("⚠ Не всё готово: ");
             if (!acc) missing.append("включи спец. возможности (кнопка 1); ");
+            if (!batteryOk && (DeviceProfile.isXiaomi(Build.MANUFACTURER)
+                    || DeviceProfile.isXiaomi(Build.BRAND))) {
+                missing.append("разреши работу в фоне (HyperOS); ");
+            }
             if (!overlay) missing.append("разреши поверх окон (кнопка 2); ");
             if (!running) missing.append("запусти сервис (кнопка 3); ");
             if (!enabled) missing.append("включи гиро тапом по кнопке");
