@@ -443,6 +443,14 @@ public class OverlayService extends Service implements SensorEventListener {
         updateBubbleText();
         updateNotification();
         Toast.makeText(this, "Калибровка: держи телефон НЕПОДВИЖНО ~1 сек...", Toast.LENGTH_SHORT).show();
+        // Live sample counter so the player can see calibration is actually collecting data.
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!calibrating) return;
+                updateBubbleText();
+                handler.postDelayed(this, 180);
+            }
+        }, 180);
         handler.postDelayed(() -> finishBiasCalibration(), 1100);
     }
 
@@ -517,8 +525,10 @@ public class OverlayService extends Service implements SensorEventListener {
         boolean on = GyroAimService.isEnabled();
         boolean connected = GyroAimService.isConnected();
         String mode = usingRotationFallback ? " (совм.)" : "";
-        if (calibrating || autoCalibrating) {
-            bubble.setText("🌀 КАЛИБРОВКА\nдержи неподвижно...");
+        if (calibrating) {
+            bubble.setText("🌀 КАЛИБРОВКА\nвыборок: " + calibrationSamples.size() + " · не двигай");
+        } else if (autoCalibrating) {
+            bubble.setText("🌀 АВТО-КАЛИБР\nвыборок: " + autoCalibSamples.size());
         } else if (on && !connected) {
             bubble.setText("🌀 ГИРО: ВКЛ" + mode + "\n⚠ нет спец. возможностей");
         } else if (on) {

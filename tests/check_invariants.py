@@ -4,6 +4,8 @@ import sys
 
 MANIFEST = "/home/nikvaisis/gyro-mod/GyroAim/AndroidManifest.xml"
 CONFIG = "/home/nikvaisis/gyro-mod/GyroAim/res/xml/accessibility_service_config.xml"
+SRC = "/home/nikvaisis/gyro-mod/GyroAim/src/com/gyroaim"
+RES = "/home/nikvaisis/gyro-mod/GyroAim/res"
 
 errors = []
 m = open(MANIFEST).read()
@@ -30,6 +32,16 @@ code = re.search(r'android:versionCode="(\d+)"', m)
 name = re.search(r'android:versionName="([^"]+)"', m)
 if not code or not name:
     errors.append("versionCode/versionName missing")
+
+# Every R.id.<name> used in Java must be declared in a layout resource
+import glob
+ids = set()
+for path in glob.glob(RES + "/layout/*.xml"):
+    ids.update(re.findall(r'@\+id/([A-Za-z0-9_]+)', open(path).read()))
+for path in glob.glob(SRC + "/*.java"):
+    for used in re.findall(r'R\.id\.([A-Za-z0-9_]+)', open(path).read()):
+        if used not in ids:
+            errors.append("Missing layout id R.id.%s (used in %s)" % (used, path.split("/")[-1]))
 
 if errors:
     print("INVARIANT FAILURES:")
