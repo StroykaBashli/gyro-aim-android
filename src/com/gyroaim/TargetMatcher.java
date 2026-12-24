@@ -53,6 +53,15 @@ public final class TargetMatcher {
         return false;
     }
 
+    /** Add a package to the auto-detected candidate CSV, avoiding duplicates. */
+    public static String addCandidate(String csv, String pkg) {
+        if (pkg == null || pkg.trim().isEmpty()) return csv == null ? "" : csv;
+        String p = pkg.trim();
+        if (containsToken(csv, p)) return csv == null ? "" : csv;
+        if (csv == null || csv.trim().isEmpty()) return p;
+        return csv.trim() + "," + p;
+    }
+
     /** True if an app label / package name looks like Minecraft (for auto-detection). */
     public static boolean looksLikeMinecraft(String label, String packageName) {
         String a = label == null ? "" : label.toLowerCase(Locale.ROOT);

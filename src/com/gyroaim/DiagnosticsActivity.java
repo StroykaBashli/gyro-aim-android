@@ -41,12 +41,29 @@ public class DiagnosticsActivity extends Activity implements SensorEventListener
             SharedPreferences.Editor e = getSharedPreferences("gyroaim", MODE_PRIVATE).edit();
             e.putFloat("bias_x", 0f).putFloat("bias_y", 0f).putFloat("bias_z", 0f);
             e.apply();
+            OverlayService.resetBias();
             OverlayService.refreshUi();
             Toast.makeText(this, "Смещение гироскопа сброшено", Toast.LENGTH_SHORT).show();
         });
         findViewById(R.id.btnTestPulse).setOnClickListener(v -> schedulePulse(80f, 0f, "вправо"));
         findViewById(R.id.btnTestPulseUp).setOnClickListener(v -> schedulePulse(0f, -80f, "вверх"));
+        findViewById(R.id.btnBindWindow).setOnClickListener(v -> bindCurrentWindow());
         renderStatic();
+    }
+
+    /** Remember the currently active package as a valid game (key for unofficial builds). */
+    private void bindCurrentWindow() {
+        String pkg = GyroAimService.getForegroundPackage();
+        if (pkg == null || pkg.isEmpty()) {
+            Toast.makeText(this, "Активное окно пока не определено — открой игру и повтори", Toast.LENGTH_LONG).show();
+            return;
+        }
+        SharedPreferences prefs = getSharedPreferences("gyroaim", MODE_PRIVATE);
+        String updated = TargetMatcher.addCandidate(prefs.getString("candidate_packages", ""), pkg);
+        prefs.edit().putString("candidate_packages", updated).apply();
+        OverlayService.refreshUi();
+        renderStatic();
+        Toast.makeText(this, "Окно привязано как игра: " + pkg, Toast.LENGTH_LONG).show();
     }
 
     /** Give the user 3 seconds to switch to Minecraft before sending a test swipe. */

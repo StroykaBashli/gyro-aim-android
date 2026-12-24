@@ -147,6 +147,16 @@ public class OverlayService extends Service implements SensorEventListener {
         }
     }
 
+    /** Reset bias both in memory and in storage (diagnostics button). */
+    public static void resetBias() {
+        OverlayService svc = instance;
+        if (svc != null) {
+            svc.bias = new float[3];
+            svc.driftSamples.clear();
+            svc.autoCalibAttempts = 0;
+        }
+    }
+
     public static boolean isCalibrating() {
         OverlayService svc = instance;
         return svc != null && (svc.calibrating || svc.autoCalibrating);

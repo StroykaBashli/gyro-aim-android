@@ -272,6 +272,11 @@ public class GyroMathTest {
                 "containsToken tolerant to case and spaces");
         ok(TargetMatcher.shouldDispatch(true, "COM.XYZ.GAME", "", "com.xyz.game"),
                 "candidate matching case-insensitive");
+
+        ok("com.xyz.game".equals(TargetMatcher.addCandidate("", "com.xyz.game")), "addCandidate to empty");
+        ok("com.a,com.b".equals(TargetMatcher.addCandidate("com.a", "com.b")), "addCandidate appends");
+        ok("com.a".equals(TargetMatcher.addCandidate("com.a", "COM.A")), "addCandidate dedups case-insensitively");
+        ok("".equals(TargetMatcher.addCandidate("", "")), "addCandidate ignores empty");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);
