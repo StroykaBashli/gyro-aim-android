@@ -117,6 +117,18 @@ public final class GyroMath {
     }
 
     /**
+     * Sanitize sensor timestamp delta (in nanoseconds) into seconds for integration.
+     * Keeps real elapsed time up to 60 ms so rotation is not lost on a slow frame,
+     * but replaces implausible gaps (suspend/resume, first sample) with a 16 ms default.
+     */
+    public static float sanitizeDt(long deltaNs) {
+        if (deltaNs <= 0L) return 0.016f;
+        float dt = deltaNs / 1_000_000_000f;
+        if (dt > 0.06f) return 0.016f;
+        return Math.max(0.001f, dt);
+    }
+
+    /**
      * Compute delta angle handling wrap-around at +/-180 degrees.
      */
     public static float angleDelta(float current, float previous) {

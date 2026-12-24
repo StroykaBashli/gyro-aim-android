@@ -13,7 +13,7 @@ public class GyroAimService extends AccessibilityService {
 
     private static GyroAimService instance = null;
     private static boolean enabled = false;
-    private static boolean gestureBusy = false;
+    private static volatile boolean gestureBusy = false;
     private static float pendingDx = 0f;
     private static float pendingDy = 0f;
     private static long lastGestureMs = 0L;
@@ -21,6 +21,9 @@ public class GyroAimService extends AccessibilityService {
     private static long dispatchedCount = 0L;
     private static long droppedBusyCount = 0L;
     private static long watchdogResetCount = 0L;
+    private static long completedCount = 0L;
+    private static long cancelledCount = 0L;
+    private static final java.util.ArrayDeque<String> gestureLog = new java.util.ArrayDeque<>();
 
     // Settings controlled by preferences / notification actions
     private static boolean onlyInMinecraft = true;
@@ -89,6 +92,19 @@ public class GyroAimService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null) return;
         int type = event.getEventType();
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            // Some Minecraft screens only emit content-change events after the initial
+            // window-state event; keep the foreground flag accurate without flapping.
+            CharSequence pkg = event.getPackageName();
+            if (pkg != null && MINECRAFT_PACKAGE.equals(pkg.toString())) {
+                lastForegroundIsMinecraft = true;
+                if (autoEnableInMinecraft && !enabled) {
+                    setEnabled(true);
+                    if (OverlayService.isRunning()) OverlayService.refreshUi();
+                }
+            }
+            return;
+        }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             CharSequence pkg = event.getPackageName();
             String packageName = pkg != null ? pkg.toString() : "";
@@ -114,9 +130,27 @@ public class GyroAimService extends AccessibilityService {
     }
 
     public static String getStats() {
-        return String.format("Жестов отправлено: %d\nОтброшено (занят): %d\nСбросов watchdog: %d\nПоследний жест: %d мс назад",
-                dispatchedCount, droppedBusyCount, watchdogResetCount,
-                lastGestureMs == 0 ? -1 : (System.currentTimeMillis() - lastGestureMs));
+        String log;
+        synchronized (GyroAimService.class) {
+            StringBuilder sb = new StringBuilder();
+            java.util.Iterator<String> it = gestureLog.descendingIterator();
+            while (it.hasNext()) sb.append(it.next()).append('\n');
+            log = sb.toString();
+        }
+        return String.format("Жестов отправлено: %d (окончено %d, отменено %d)\n" +
+                        "Отброшено (занят): %d\nСбросов watchdog: %d\nПоследний жест: %d мс назад\n\n" +
+                        "Последние жесты:\n%s",
+                dispatchedCount, completedCount, cancelledCount,
+                droppedBusyCount, watchdogResetCount,
+                lastGestureMs == 0 ? -1 : (System.currentTimeMillis() - lastGestureMs),
+                log.isEmpty() ? "пока нет" : log.trim());
+    }
+
+    private static void logGesture(String entry) {
+        synchronized (GyroAimService.class) {
+            gestureLog.addLast(entry);
+            while (gestureLog.size() > 8) gestureLog.removeFirst();
+        }
     }
 
     private static volatile boolean lastForegroundIsMinecraft = false;
@@ -220,20 +254,34 @@ public class GyroAimService extends AccessibilityService {
         gestureStartMs = now;
         lastGestureMs = now;
         dispatchedCount++;
+        logGesture(String.format("%02d:%02d:%02d  %+5.0f,%+5.0f  %dms",
+                java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
+                java.util.Calendar.getInstance().get(java.util.Calendar.MINUTE),
+                java.util.Calendar.getInstance().get(java.util.Calendar.SECOND),
+                ndx, ndy, duration));
         try {
             svc.dispatchGesture(gesture, new GestureResultCallback() {
                 @Override
                 public void onCompleted(GestureDescription gestureDescription) {
-                    gestureBusy = false;
+                    synchronized (GyroAimService.class) {
+                        completedCount++;
+                        gestureBusy = false;
+                    }
                     flushSwipe();
                 }
                 @Override
                 public void onCancelled(GestureDescription gestureDescription) {
-                    gestureBusy = false;
+                    synchronized (GyroAimService.class) {
+                        cancelledCount++;
+                        gestureBusy = false;
+                    }
                 }
             }, null);
         } catch (Exception e) {
-            gestureBusy = false;
+            synchronized (GyroAimService.class) {
+                gestureBusy = false;
+            }
+            logGesture("ошибка dispatch: " + e.getClass().getSimpleName());
         }
     }
 }

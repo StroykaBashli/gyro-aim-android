@@ -153,6 +153,18 @@ public class GyroMathTest {
         ok(GyroMath.nonlinearGain(5f, 0.7f, 1.6f, 60f) < GyroMath.nonlinearGain(120f, 0.7f, 1.6f, 60f),
                 "nonlinear gain monotonic");
         eq(GyroMath.nonlinearGain(30f, 0.7f, 1.6f, 0f), 1f, 0.001f, "nonlinear gain invalid knee -> 1");
+
+        // sanitizeDt
+        eq(GyroMath.sanitizeDt(0L), 0.016f, 0.0001f, "sanitizeDt zero -> default 16ms");
+        eq(GyroMath.sanitizeDt(-1000L), 0.016f, 0.0001f, "sanitizeDt negative -> default 16ms");
+        eq(GyroMath.sanitizeDt(20_000_000L), 0.020f, 0.0001f, "sanitizeDt preserves 20ms");
+        eq(GyroMath.sanitizeDt(50_000_000L), 0.050f, 0.0001f, "sanitizeDt preserves 50ms");
+        eq(GyroMath.sanitizeDt(2_000_000_000L), 0.016f, 0.0001f, "sanitizeDt caps >60ms gap");
+        eq(GyroMath.sanitizeDt(100_000L), 0.001f, 0.0001f, "sanitizeDt minimum 1ms");
+        // Slow frame must not lose rotation: 50 ms at 60 deg/s = 3 deg => 42 px
+        float[] slowSwipe = GyroMath.ratesToSwipe((float) Math.toRadians(60), 0f,
+                GyroMath.sanitizeDt(50_000_000L), 1f, 14f, false, false);
+        eq(slowSwipe[0], 42f, 0.5f, "slow 50ms frame preserves rotation");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

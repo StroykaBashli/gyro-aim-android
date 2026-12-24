@@ -84,6 +84,7 @@ public class OverlayService extends Service implements SensorEventListener {
     private float gainKnee = 60f;
     private float durationScale = 1.0f;
     private boolean shortSteps = false;
+    private int lastDisplayRotation = -1;
     private long lastSensorEventMs = 0;
 
     private boolean screenReceiverRegistered = false;
@@ -413,6 +414,7 @@ public class OverlayService extends Service implements SensorEventListener {
         smoothDx = 0f;
         smoothDy = 0f;
         hasLastOrientation = false;
+        lastDisplayRotation = getDisplayRotation();
     }
 
     private int getDisplayRotation() {
@@ -470,12 +472,16 @@ public class OverlayService extends Service implements SensorEventListener {
             lastTimestampNs = event.timestamp;
             return;
         }
-        float dt = (event.timestamp - lastTimestampNs) / 1_000_000_000f;
+        float dt = GyroMath.sanitizeDt(event.timestamp - lastTimestampNs);
         lastTimestampNs = event.timestamp;
-        if (dt <= 0f || dt > 0.1f) dt = 0.016f;
 
         float[] corrected = GyroCalibration.subtractBias(event.values, bias);
         int displayRotation = getDisplayRotation();
+        if (lastDisplayRotation != -1 && displayRotation != lastDisplayRotation) {
+            // Screen rotated while playing: drop stale integration state.
+            resetMotionState();
+        }
+        lastDisplayRotation = displayRotation;
         float yawRateRaw;
         float pitchRateRaw;
         if (hasRotationMatrix) {
