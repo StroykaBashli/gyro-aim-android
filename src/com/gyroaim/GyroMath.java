@@ -128,6 +128,21 @@ public final class GyroMath {
         return Math.max(0.001f, dt);
     }
 
+    /** Axis modes for games that only accept horizontal (or only vertical) camera swipes. */
+    public static final int AXIS_BOTH = 0;
+    public static final int AXIS_YAW_ONLY = 1;
+    public static final int AXIS_PITCH_ONLY = 2;
+
+    /** Zero out disabled axes before dispatching a gesture. */
+    public static float[] selectAxes(float dx, float dy, int axisMode) {
+        switch (axisMode) {
+            case AXIS_YAW_ONLY: return new float[]{dx, 0f};
+            case AXIS_PITCH_ONLY: return new float[]{0f, dy};
+            case AXIS_BOTH:
+            default: return new float[]{dx, dy};
+        }
+    }
+
     /**
      * Compute delta angle handling wrap-around at +/-180 degrees.
      */

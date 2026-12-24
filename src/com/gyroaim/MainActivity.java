@@ -14,10 +14,13 @@ import java.util.List;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.SeekBar;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -50,6 +53,16 @@ public class MainActivity extends Activity {
     private TextView boostLabel;
     private CheckBox onlyMc;
     private CheckBox autoMc;
+    private TextView readinessText;
+    private Spinner axisSpinner;
+    private Spinner rateSpinner;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable statusTicker = new Runnable() {
+        @Override public void run() {
+            updateStatus();
+            handler.postDelayed(this, 1000);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -57,6 +70,9 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         statusText = findViewById(R.id.statusText);
+        readinessText = findViewById(R.id.readinessText);
+        axisSpinner = findViewById(R.id.axisSpinner);
+        rateSpinner = findViewById(R.id.rateSpinner);
         sensLabel = findViewById(R.id.sensLabel);
         sensXLabel = findViewById(R.id.sensXLabel);
         sensYLabel = findViewById(R.id.sensYLabel);
@@ -156,6 +172,28 @@ public class MainActivity extends Activity {
 
         invertX.setChecked(prefs.getBoolean("invert_x", false));
         invertY.setChecked(prefs.getBoolean("invert_y", false));
+        axisSpinner.setSelection(Math.max(0, Math.min(2, prefs.getInt("axis_mode", 0))));
+        rateSpinner.setSelection(Math.max(0, Math.min(2, prefs.getInt("sensor_rate", 1))));
+        axisSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int pos, long id) {
+                SharedPreferences.Editor e = getSharedPreferences("gyroaim", MODE_PRIVATE).edit();
+                if (prefs.getInt("axis_mode", 0) != pos) {
+                    e.putInt("axis_mode", pos).apply();
+                    OverlayService.refreshUi();
+                }
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+        rateSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int pos, long id) {
+                if (prefs.getInt("sensor_rate", 1) != pos) {
+                    getSharedPreferences("gyroaim", MODE_PRIVATE).edit().putInt("sensor_rate", pos).apply();
+                    OverlayService.refreshUi();
+                }
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+
         onlyMc.setChecked(prefs.getBoolean("only_mc", true));
         autoMc.setChecked(prefs.getBoolean("auto_mc", true));
 
@@ -250,6 +288,10 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Gyro Aim остановлен", Toast.LENGTH_SHORT).show();
         });
 
+        findViewById(R.id.btnZoneCenter).setOnClickListener(v -> setZone(0.50f, 0.50f));
+        findViewById(R.id.btnZoneRight).setOnClickListener(v -> setZone(0.68f, 0.48f));
+        findViewById(R.id.btnZoneLeft).setOnClickListener(v -> setZone(0.32f, 0.48f));
+
         findViewById(R.id.btnPickGame).setOnClickListener(v -> showGamePicker());
 
         findViewById(R.id.btnDiag).setOnClickListener(v -> {
@@ -273,10 +315,29 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void setZone(float x, float y) {
+        getSharedPreferences("gyroaim", MODE_PRIVATE).edit()
+                .putFloat("area_x", x).putFloat("area_y", y).apply();
+        areaXSeek.setProgress(Math.round(x * 100));
+        areaYSeek.setProgress(Math.round(y * 100));
+        areaXLabel.setText(String.format("%.2f", x));
+        areaYLabel.setText(String.format("%.2f", y));
+        OverlayService.refreshUi();
+        Toast.makeText(this, String.format("Зона свайпа: %.2f / %.2f", x, y), Toast.LENGTH_SHORT).show();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         updateStatus();
+        handler.removeCallbacks(statusTicker);
+        handler.post(statusTicker);
+    }
+
+    @Override
+    protected void onPause() {
+        handler.removeCallbacks(statusTicker);
+        super.onPause();
     }
 
     private void detectGameCandidates(SharedPreferences prefs) {
@@ -383,6 +444,20 @@ public class MainActivity extends Activity {
                 ? "любая (авто)" : target) + "\n";
         s += "• Гиро: " + (enabled ? "✅ АКТИВЕН" : "⏸ пауза");
         statusText.setText(s);
+
+        boolean ready = acc && overlay && running && enabled;
+        if (ready) {
+            readinessText.setBackgroundColor(0xFF2E7D32);
+            readinessText.setText("✅ ВСЁ ГОТОВО — открой игру и наклоняй телефон");
+        } else {
+            readinessText.setBackgroundColor(0xFFB26A00);
+            StringBuilder missing = new StringBuilder("⚠ Не всё готово: ");
+            if (!acc) missing.append("включи спец. возможности (кнопка 1); ");
+            if (!overlay) missing.append("разреши поверх окон (кнопка 2); ");
+            if (!running) missing.append("запусти сервис (кнопка 3); ");
+            if (!enabled) missing.append("включи гиро тапом по кнопке");
+            readinessText.setText(missing.toString());
+        }
     }
 
     private abstract static class SimpleSeekBarListener implements SeekBar.OnSeekBarChangeListener {

@@ -2,4 +2,14 @@
 <resources>
     <string name="app_name">Gyro Aim</string>
     <string name="accessibility_desc">Gyro Aim использует гироскоп телефона и поворачивает камеру в игре свайпами. Включите, чтобы наклон телефона управлял прицелом в Minecraft.</string>
+    <string-array name="axis_modes">
+        <item>Поворот + наклон (оба)</item>
+        <item>Только поворот влево/вправо</item>
+        <item>Только наклон вверх/вниз</item>
+    </string-array>
+    <string-array name="sensor_rates">
+        <item>Экономичный (норма)</item>
+        <item>Игровой (рекомендуется)</item>
+        <item>Максимальный отклик</item>
+    </string-array>
 </resources>

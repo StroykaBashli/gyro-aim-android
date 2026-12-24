@@ -95,6 +95,10 @@ public class DiagnosticsActivity extends Activity implements SensorEventListener
                 p.getFloat("sensitivity", 1f), p.getFloat("sens_x", 1f), p.getFloat("sens_y", 1f)) + "\n";
         s += "• Мёртвая зона: " + String.format("%.2f", p.getFloat("deadzone", 0.08f)) + "\n";
         s += "• Сглаживание: " + String.format("%.2f", p.getFloat("smoothing", 0.55f)) + "\n";
+        int axis = p.getInt("axis_mode", 0);
+        s += "• Оси: " + (axis == 1 ? "только поворот" : (axis == 2 ? "только наклон" : "оба")) + "\n";
+        int rate = p.getInt("sensor_rate", 1);
+        s += "• Опрос датчика: " + (rate == 2 ? "макс." : (rate == 0 ? "экономный" : "игровой")) + "\n";
         s += "• Ориентация экрана: " + rotationName() + "\n\n";
         s += GyroAimService.getStats() + "\n\n";
         s += "Живые показания гироскопа (рад/с):\n";

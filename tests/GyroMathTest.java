@@ -198,6 +198,17 @@ public class GyroMathTest {
                 "package detection Pojav");
         ok(!TargetMatcher.looksLikeMinecraft("Калькулятор", "com.android.calculator2"),
                 "unrelated app not detected");
+
+        // Axis modes
+        float[] ab = GyroMath.selectAxes(12f, -7f, GyroMath.AXIS_BOTH);
+        eq(ab[0], 12f, 0.001f, "axis both dx");
+        eq(ab[1], -7f, 0.001f, "axis both dy");
+        float[] ay = GyroMath.selectAxes(12f, -7f, GyroMath.AXIS_YAW_ONLY);
+        eq(ay[0], 12f, 0.001f, "axis yaw-only dx");
+        eq(ay[1], 0f, 0.001f, "axis yaw-only dy zero");
+        float[] ap = GyroMath.selectAxes(12f, -7f, GyroMath.AXIS_PITCH_ONLY);
+        eq(ap[0], 0f, 0.001f, "axis pitch-only dx zero");
+        eq(ap[1], -7f, 0.001f, "axis pitch-only dy");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

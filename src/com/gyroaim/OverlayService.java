@@ -87,6 +87,8 @@ public class OverlayService extends Service implements SensorEventListener {
     private float durationScale = 1.0f;
     private boolean shortSteps = false;
     private int lastDisplayRotation = -1;
+    private int axisMode = GyroMath.AXIS_BOTH;
+    private int sensorRate = SensorManager.SENSOR_DELAY_GAME;
     private long lastSensorEventMs = 0;
 
     private boolean screenReceiverRegistered = false;
@@ -242,6 +244,16 @@ public class OverlayService extends Service implements SensorEventListener {
         gainBoost = prefs.getFloat("gain_boost", 1.60f);
         durationScale = prefs.getFloat("gesture_duration", 1.0f);
         shortSteps = prefs.getBoolean("short_steps", false);
+        axisMode = prefs.getInt("axis_mode", GyroMath.AXIS_BOTH);
+        int ratePref = prefs.getInt("sensor_rate", 1);
+        int newRate = ratePref == 2 ? SensorManager.SENSOR_DELAY_FASTEST
+                : (ratePref == 0 ? SensorManager.SENSOR_DELAY_NORMAL : SensorManager.SENSOR_DELAY_GAME);
+        if (sensorManager != null && newRate != sensorRate) {
+            sensorRate = newRate;
+            registerSensors();
+        } else {
+            sensorRate = newRate;
+        }
         GyroAimService.applySettings(onlyInMinecraft, autoEnableInMinecraft, swipeAreaX, swipeAreaY,
                 durationScale, shortSteps, targetPackage, candidatePackages);
     }
@@ -414,16 +426,21 @@ public class OverlayService extends Service implements SensorEventListener {
     private void startSensors() {
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         if (sensorManager == null) return;
+        registerSensors();
+    }
 
+    private void registerSensors() {
+        if (sensorManager == null) return;
+        sensorManager.unregisterListener(this);
         rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
         if (rotationSensor == null) rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if (rotationSensor != null) {
-            sensorManager.registerListener(this, rotationSensor, SensorManager.SENSOR_DELAY_GAME);
+            sensorManager.registerListener(this, rotationSensor, sensorRate);
         }
 
         gyroSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
         if (gyroSensor != null) {
-            sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME);
+            sensorManager.registerListener(this, gyroSensor, sensorRate);
             usingRotationFallback = false;
         } else if (rotationSensor != null) {
             usingRotationFallback = true;
@@ -544,7 +561,8 @@ public class OverlayService extends Service implements SensorEventListener {
         if (Math.abs(smoothDx) < 0.3f && Math.abs(smoothDy) < 0.3f) return;
 
         lastDispatchMs = System.currentTimeMillis();
-        GyroAimService.enqueueSwipe(smoothDx, smoothDy);
+        float[] axes = GyroMath.selectAxes(smoothDx, smoothDy, axisMode);
+        GyroAimService.enqueueSwipe(axes[0], axes[1]);
         smoothDx *= 0.35f;
         smoothDy *= 0.35f;
     }
@@ -600,7 +618,8 @@ public class OverlayService extends Service implements SensorEventListener {
         if (invertY) dy = -dy;
 
         lastDispatchMs = System.currentTimeMillis();
-        GyroAimService.enqueueSwipe(dx, dy);
+        float[] axes = GyroMath.selectAxes(dx, dy, axisMode);
+        GyroAimService.enqueueSwipe(axes[0], axes[1]);
     }
 
     @Override
