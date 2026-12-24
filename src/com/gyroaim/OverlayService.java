@@ -64,6 +64,7 @@ public class OverlayService extends Service implements SensorEventListener {
     private boolean calibrating = false;
     private final List<float[]> calibrationSamples = new ArrayList<>();
     private long calibrationStartMs = 0;
+    private boolean calibrationRestoreEnabled = true;
 
     // automatic stationary bias calibration at start / when enabling gyro
     private boolean autoCalibrating = false;
@@ -423,6 +424,7 @@ public class OverlayService extends Service implements SensorEventListener {
         calibrating = true;
         calibrationSamples.clear();
         calibrationStartMs = System.currentTimeMillis();
+        calibrationRestoreEnabled = GyroAimService.isEnabled();
         GyroAimService.setEnabled(false);
         updateBubbleText();
         updateNotification();
@@ -453,7 +455,7 @@ public class OverlayService extends Service implements SensorEventListener {
     private void finishAutoCalibration() {
         autoCalibrating = false;
         float[][] samples = autoCalibSamples.toArray(new float[0][]);
-        if (samples.length >= 8) {
+        if (GyroCalibration.isStableWindow(samples, 8, 0.30f)) {
             float[] newBias = GyroCalibration.clampBias(
                     GyroCalibration.computeBias(samples, 0.15f), 0.35f);
             bias = newBias;
@@ -475,19 +477,26 @@ public class OverlayService extends Service implements SensorEventListener {
     private void finishBiasCalibration() {
         calibrating = false;
         float[][] samples = calibrationSamples.toArray(new float[0][]);
-        float[] newBias = GyroCalibration.clampBias(GyroCalibration.computeBias(samples, 0.25f), 0.5f);
-        bias = newBias;
-        SharedPreferences.Editor e = getSharedPreferences("gyroaim", MODE_PRIVATE).edit();
-        e.putFloat("bias_x", newBias[0]);
-        e.putFloat("bias_y", newBias[1]);
-        e.putFloat("bias_z", newBias[2]);
-        e.apply();
+        boolean stable = GyroCalibration.isStableWindow(samples, 8, 0.30f);
+        if (stable) {
+            float[] newBias = GyroCalibration.clampBias(GyroCalibration.computeBias(samples, 0.25f), 0.5f);
+            bias = newBias;
+            SharedPreferences.Editor e = getSharedPreferences("gyroaim", MODE_PRIVATE).edit();
+            e.putFloat("bias_x", newBias[0]);
+            e.putFloat("bias_y", newBias[1]);
+            e.putFloat("bias_z", newBias[2]);
+            e.apply();
+            logBias(newBias, samples.length);
+        } else {
+            GyroAimService.logGesture(String.format("калибр отклонён (нестабильно, выборок: %d)", samples.length));
+        }
         resetMotionState();
-        GyroAimService.setEnabled(true);
+        GyroAimService.setEnabled(calibrationRestoreEnabled);
         updateBubbleText();
         updateNotification();
-        logBias(newBias, samples.length);
-        Toast.makeText(this, String.format("Калибровка готова (выборок: %d)", samples.length), Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, stable
+                ? String.format("Калибровка готова (выборок: %d)", samples.length)
+                : "Калибровка не выполнена: держи телефон неподвижнее ~1 сек", Toast.LENGTH_LONG).show();
     }
 
     private void updateBubbleText() {

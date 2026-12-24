@@ -256,6 +256,17 @@ public class GyroMathTest {
                 "generic craft app blocked once candidates detected");
         ok(TargetMatcher.shouldDispatch(true, "com.random.craftnotes", "", ""),
                 "generic craft allowed before candidates detected");
+
+        // Calibration stability window rejects motion / too few samples
+        float[][] still = { {0.01f, -0.01f, 0f}, {0.02f, -0.01f, 0f},
+                            {0.01f, -0.02f, 0.01f}, {0.01f, -0.01f, 0f},
+                            {0.02f, -0.01f, 0f}, {0.01f, -0.02f, 0f},
+                            {0.01f, -0.01f, 0f}, {0.02f, -0.01f, 0.01f} };
+        ok(GyroCalibration.isStableWindow(still, 8, 0.30f), "stable window accepted");
+        float[][] moving = still.clone();
+        moving[3] = new float[]{1.2f, -0.01f, 0f};
+        ok(!GyroCalibration.isStableWindow(moving, 8, 0.30f), "moving window rejected");
+        ok(!GyroCalibration.isStableWindow(still, 16, 0.30f), "too few samples rejected");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

@@ -64,6 +64,29 @@ public final class GyroCalibration {
                 Math.max(Math.abs(sample[1]), Math.abs(sample[2]))) <= maxRateRadPerSec;
     }
 
+    /**
+     * True only if the collected samples represent a still device:
+     * at least minSamples readings and peak-to-peak spread on every axis
+     * within maxSpread (rad/s). Prevents overwriting a good bias with
+     * garbage when the player moved the phone during calibration.
+     */
+    public static boolean isStableWindow(float[][] samples, int minSamples, float maxSpread) {
+        if (samples == null || samples.length < minSamples || minSamples < 1) return false;
+        for (int axis = 0; axis < 3; axis++) {
+            float min = Float.POSITIVE_INFINITY;
+            float max = Float.NEGATIVE_INFINITY;
+            int count = 0;
+            for (float[] s : samples) {
+                if (s == null || s.length <= axis) continue;
+                min = Math.min(min, s[axis]);
+                max = Math.max(max, s[axis]);
+                count++;
+            }
+            if (count < minSamples || (max - min) > maxSpread) return false;
+        }
+        return true;
+    }
+
     /** Blend a slowly-updated stationary bias estimate into the current bias. */
     public static float[] trackBias(float[] currentBias, float[] measuredBias, float alpha) {
         if (currentBias == null || measuredBias == null || currentBias.length < 3
