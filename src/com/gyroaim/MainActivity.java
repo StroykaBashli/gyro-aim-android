@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
         autoMc = findViewById(R.id.autoMc);
 
         SharedPreferences prefs = getSharedPreferences("gyroaim", MODE_PRIVATE);
+        detectGameCandidates(prefs);
         float sens = prefs.getFloat("sensitivity", 1.0f);
         float sensX = prefs.getFloat("sens_x", 1.0f);
         float sensY = prefs.getFloat("sens_y", 1.0f);
@@ -155,8 +156,8 @@ public class MainActivity extends Activity {
 
         invertX.setChecked(prefs.getBoolean("invert_x", false));
         invertY.setChecked(prefs.getBoolean("invert_y", false));
-        onlyMc.setChecked(prefs.getBoolean("only_mc", false));
-        autoMc.setChecked(prefs.getBoolean("auto_mc", false));
+        onlyMc.setChecked(prefs.getBoolean("only_mc", true));
+        autoMc.setChecked(prefs.getBoolean("auto_mc", true));
 
         sensSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
@@ -276,6 +277,23 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateStatus();
+    }
+
+    private void detectGameCandidates(SharedPreferences prefs) {
+        java.util.Set<String> found = new java.util.LinkedHashSet<>();
+        for (ApplicationInfo app : getPackageManager().getInstalledApplications(0)) {
+            if ((app.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+            if (TargetMatcher.looksLikeMinecraft(app.loadLabel(getPackageManager()).toString(), app.packageName)) {
+                found.add(app.packageName);
+            }
+        }
+        StringBuilder csv = new StringBuilder();
+        for (String p : found) {
+            if (csv.length() > 0) csv.append(',');
+            csv.append(p);
+        }
+        prefs.edit().putString("candidate_packages", csv.toString()).apply();
+        OverlayService.refreshUi();
     }
 
     private String guessGamePackage() {

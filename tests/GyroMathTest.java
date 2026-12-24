@@ -176,12 +176,28 @@ public class GyroMathTest {
         ok(!TargetMatcher.isGamePackage("com.android.settings", ""), "settings not matched");
         ok(!TargetMatcher.isGamePackage("com.mojang.minecraftpe", "net.kdt.pojavlaunch"),
                 "explicit target overrides heuristic");
-        ok(TargetMatcher.shouldDispatch(false, "com.android.settings", "com.mojang.minecraftpe"),
+        ok(TargetMatcher.shouldDispatch(false, "com.android.settings", "com.mojang.minecraftpe", ""),
                 "unrestricted mode dispatches anywhere");
-        ok(!TargetMatcher.shouldDispatch(true, "com.android.settings", ""),
+        ok(!TargetMatcher.shouldDispatch(true, "com.android.settings", "", ""),
                 "restricted mode blocks unrelated app");
-        ok(TargetMatcher.shouldDispatch(true, "com.mojang.minecraftpe", ""),
+        ok(TargetMatcher.shouldDispatch(true, "com.mojang.minecraftpe", "", ""),
                 "restricted mode allows MC");
+
+        // Auto-detected candidates and label matching
+        ok(TargetMatcher.containsToken("com.xyz.game,net.kdt.pojavlaunch", "com.xyz.game"),
+                "candidate CSV exact match");
+        ok(!TargetMatcher.containsToken("com.xyz.game,net.kdt.pojavlaunch", "com.xyz.game2"),
+                "candidate CSV not substring");
+        ok(TargetMatcher.shouldDispatch(true, "com.xyz.game", "", "com.xyz.game"),
+                "candidate package accepted even without keywords");
+        ok(TargetMatcher.looksLikeMinecraft("Minecraft PE", "com.xyz.game"),
+                "label detection Minecraft");
+        ok(TargetMatcher.looksLikeMinecraft("Майнкрафт", "com.abc.app"),
+                "label detection Russian");
+        ok(TargetMatcher.looksLikeMinecraft("Game", "net.kdt.pojavlaunch"),
+                "package detection Pojav");
+        ok(!TargetMatcher.looksLikeMinecraft("Калькулятор", "com.android.calculator2"),
+                "unrelated app not detected");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

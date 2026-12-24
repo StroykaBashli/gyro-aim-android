@@ -21,7 +21,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Камера в Minecraft от наклона самого телефона  •  v1.9"
+            android:text="Камера в Minecraft от наклона самого телефона  •  v2.0"
             android:textColor="#9CC9FF"
             android:textSize="14sp"
             android:paddingTop="4dp"
@@ -338,7 +338,7 @@
             android:id="@+id/onlyMc"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Ограничить работу только выбранной игрой (по умолчанию ВЫКЛ — работает везде)"
+            android:text="Работать только в игре (авто-поиск по названию и пакету)"
             android:textColor="#FFFFFF"
             android:paddingTop="8dp" />
 
@@ -346,7 +346,7 @@
             android:id="@+id/autoMc"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Авто-включать гиро при входе в игру"
+            android:text="Авто-включать гиро при входе в игру (вкл по умолчанию)"
             android:textColor="#FFFFFF" />
 
         <TextView

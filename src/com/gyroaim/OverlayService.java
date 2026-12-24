@@ -73,9 +73,10 @@ public class OverlayService extends Service implements SensorEventListener {
     private float deadzone = 0.08f;
     private boolean invertX = false;
     private boolean invertY = false;
-    private boolean onlyInMinecraft = false;
+    private boolean onlyInMinecraft = true;
     private String targetPackage = "";
-    private boolean autoEnableInMinecraft = false;
+    private String candidatePackages = "";
+    private boolean autoEnableInMinecraft = true;
     private float swipeAreaX = 0.68f;
     private float swipeAreaY = 0.48f;
     private float[] bias = new float[]{0f, 0f, 0f};
@@ -196,6 +197,26 @@ public class OverlayService extends Service implements SensorEventListener {
         return b.build();
     }
 
+    /** Scan installed apps by launcher label so repackaged Minecraft is found even with an odd package name. */
+    private void detectGameCandidates(SharedPreferences prefs) {
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            StringBuilder found = new StringBuilder();
+            for (android.content.pm.ApplicationInfo app : pm.getInstalledApplications(0)) {
+                if ((app.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+                String label = app.loadLabel(pm).toString();
+                if (TargetMatcher.looksLikeMinecraft(label, app.packageName)) {
+                    if (found.length() > 0) found.append(',');
+                    found.append(app.packageName);
+                }
+            }
+            String csv = found.toString();
+            if (!csv.equals(prefs.getString("candidate_packages", ""))) {
+                prefs.edit().putString("candidate_packages", csv).apply();
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void loadSettings() {
         SharedPreferences prefs = getSharedPreferences("gyroaim", MODE_PRIVATE);
         sensitivity = prefs.getFloat("sensitivity", 1.0f);
@@ -205,9 +226,11 @@ public class OverlayService extends Service implements SensorEventListener {
         deadzone = prefs.getFloat("deadzone", 0.08f);
         invertX = prefs.getBoolean("invert_x", false);
         invertY = prefs.getBoolean("invert_y", false);
-        onlyInMinecraft = prefs.getBoolean("only_mc", false);
+        detectGameCandidates(prefs);
+        onlyInMinecraft = prefs.getBoolean("only_mc", true);
         targetPackage = prefs.getString("target_package", "");
-        autoEnableInMinecraft = prefs.getBoolean("auto_mc", false);
+        candidatePackages = prefs.getString("candidate_packages", "");
+        autoEnableInMinecraft = prefs.getBoolean("auto_mc", true);
         swipeAreaX = prefs.getFloat("area_x", 0.68f);
         swipeAreaY = prefs.getFloat("area_y", 0.48f);
         float bx = prefs.getFloat("bias_x", 0f);
@@ -220,7 +243,7 @@ public class OverlayService extends Service implements SensorEventListener {
         durationScale = prefs.getFloat("gesture_duration", 1.0f);
         shortSteps = prefs.getBoolean("short_steps", false);
         GyroAimService.applySettings(onlyInMinecraft, autoEnableInMinecraft, swipeAreaX, swipeAreaY,
-                durationScale, shortSteps, targetPackage);
+                durationScale, shortSteps, targetPackage, candidatePackages);
     }
 
     private void createBubble() {

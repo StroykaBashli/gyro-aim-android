@@ -12,7 +12,7 @@ public class GyroAimService extends AccessibilityService {
     public static final String MINECRAFT_PACKAGE = "com.mojang.minecraftpe";
 
     private static GyroAimService instance = null;
-    private static boolean enabled = false;
+    private static boolean enabled = true;
     private static volatile boolean gestureBusy = false;
     private static float pendingDx = 0f;
     private static float pendingDy = 0f;
@@ -26,9 +26,10 @@ public class GyroAimService extends AccessibilityService {
     private static final java.util.ArrayDeque<String> gestureLog = new java.util.ArrayDeque<>();
 
     // Settings controlled by preferences / notification actions
-    private static boolean onlyInMinecraft = false; // false by default: works with any Minecraft build
+    private static boolean onlyInMinecraft = true; // restrict to detected game, candidates auto-scanned
     private static String targetPackage = "";
-    private static boolean autoEnableInMinecraft = false;
+    private static String candidatePackages = "";
+    private static boolean autoEnableInMinecraft = true;
     private static float swipeAreaX = 0.68f;
     private static float swipeAreaY = 0.48f;
     private static float durationScale = 1.0f;
@@ -50,9 +51,10 @@ public class GyroAimService extends AccessibilityService {
     public static void toggle() { setEnabled(!enabled); }
 
     public static void applySettings(boolean onlyMc, boolean autoMc, float areaX, float areaY,
-                                     float durScale, boolean shortStepMode, String targetPkg) {
+                                     float durScale, boolean shortStepMode, String targetPkg, String candidates) {
         onlyInMinecraft = onlyMc;
         targetPackage = targetPkg == null ? "" : targetPkg.trim();
+        candidatePackages = candidates == null ? "" : candidates;
         autoEnableInMinecraft = autoMc;
         swipeAreaX = GyroMath.clamp(areaX, 0.15f, 0.9f);
         swipeAreaY = GyroMath.clamp(areaY, 0.15f, 0.85f);
@@ -98,7 +100,7 @@ public class GyroAimService extends AccessibilityService {
             // Some game screens only emit content-change events after the initial
             // window-state event; keep the foreground flag accurate without flapping.
             CharSequence pkg = event.getPackageName();
-            if (pkg != null && TargetMatcher.isGamePackage(pkg.toString(), targetPackage)) {
+            if (pkg != null && TargetMatcher.isGamePackage(pkg.toString(), targetPackage, candidatePackages)) {
                 setForegroundPackage(pkg.toString());
             }
             return;
@@ -111,7 +113,7 @@ public class GyroAimService extends AccessibilityService {
 
     private static void setForegroundPackage(String packageName) {
         lastForegroundPackage = packageName;
-        lastForegroundIsMinecraft = TargetMatcher.isGamePackage(packageName, targetPackage);
+        lastForegroundIsMinecraft = TargetMatcher.isGamePackage(packageName, targetPackage, candidatePackages);
         if (lastForegroundIsMinecraft) {
             if (autoEnableInMinecraft && !enabled) {
                 setEnabled(true);
@@ -137,6 +139,10 @@ public class GyroAimService extends AccessibilityService {
 
     public static String getTargetPackage() {
         return targetPackage;
+    }
+
+    public static String getCandidatePackages() {
+        return candidatePackages;
     }
 
     public static String getStats() {
@@ -180,7 +186,7 @@ public class GyroAimService extends AccessibilityService {
 
     public static synchronized void enqueueSwipe(float dx, float dy) {
         if (instance == null || !enabled) return;
-        if (!TargetMatcher.shouldDispatch(onlyInMinecraft, lastForegroundPackage, targetPackage)) return;
+        if (!TargetMatcher.shouldDispatch(onlyInMinecraft, lastForegroundPackage, targetPackage, candidatePackages)) return;
         addPending(dx, dy);
     }
 

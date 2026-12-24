@@ -4,8 +4,8 @@ import java.util.Locale;
 
 /**
  * Pure logic for deciding whether the foreground app should receive gyro gestures.
- * Must work with official Minecraft Bedrock as well as modded / repackaged ("pirate")
- * builds and PojavLauncher, which use different package names.
+ * Works with official Minecraft Bedrock as well as modded / repackaged ("pirate")
+ * builds and PojavLauncher, which often use completely different package names.
  */
 public final class TargetMatcher {
 
@@ -15,14 +15,17 @@ public final class TargetMatcher {
 
     /**
      * Does the foreground package look like the target game?
-     * If an explicit target is configured, require an exact match.
-     * Otherwise use a permissive heuristic over known Minecraft-like package names.
+     * Priority: explicit user choice > auto-detected candidates (by app label or package)
+     * > keyword heuristic on the package name.
      */
-    public static boolean isGamePackage(String foregroundPackage, String targetPackage) {
+    public static boolean isGamePackage(String foregroundPackage, String targetPackage,
+                                        String candidatesCsv) {
         if (foregroundPackage == null || foregroundPackage.isEmpty()) return false;
         if (targetPackage != null && !targetPackage.isEmpty()) {
             return targetPackage.equals(foregroundPackage);
         }
+        if (containsToken(candidatesCsv, foregroundPackage)) return true;
+
         String lower = foregroundPackage.toLowerCase(Locale.ROOT);
         return lower.contains("minecraft")
                 || lower.contains("mojang")
@@ -34,13 +37,39 @@ public final class TargetMatcher {
                 || lower.contains("craft");
     }
 
+    public static boolean isGamePackage(String foregroundPackage, String targetPackage) {
+        return isGamePackage(foregroundPackage, targetPackage, "");
+    }
+
+    /** Does a comma-separated list of package names contain this exact package? */
+    public static boolean containsToken(String csv, String token) {
+        if (csv == null || csv.isEmpty() || token == null || token.isEmpty()) return false;
+        for (String part : csv.split(",")) {
+            if (token.equals(part.trim())) return true;
+        }
+        return false;
+    }
+
+    /** True if an app label / package name looks like Minecraft (for auto-detection). */
+    public static boolean looksLikeMinecraft(String label, String packageName) {
+        String a = label == null ? "" : label.toLowerCase(Locale.ROOT);
+        String b = packageName == null ? "" : packageName.toLowerCase(Locale.ROOT);
+        String[] keys = {"minecraft", "майнкрафт", "mcpe", "bedrock", "pojav", "craft", "mojang", "pirate"};
+        for (String k : keys) {
+            if (a.contains(k) || b.contains(k)) return true;
+        }
+        return false;
+    }
+
     /**
      * @param restrictToGame  if false, gestures are allowed in any foreground app
      * @param foregroundPackage currently active window package
-     * @param targetPackage   user-selected exact package, or empty for auto/heuristic
+     * @param targetPackage   user-selected exact package, or empty for auto
+     * @param candidatesCsv   auto-detected candidate packages (CSV)
      */
-    public static boolean shouldDispatch(boolean restrictToGame, String foregroundPackage, String targetPackage) {
+    public static boolean shouldDispatch(boolean restrictToGame, String foregroundPackage,
+                                         String targetPackage, String candidatesCsv) {
         if (!restrictToGame) return true;
-        return isGamePackage(foregroundPackage, targetPackage);
+        return isGamePackage(foregroundPackage, targetPackage, candidatesCsv);
     }
 }

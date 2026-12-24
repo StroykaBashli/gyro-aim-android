@@ -85,7 +85,9 @@ public class DiagnosticsActivity extends Activity implements SensorEventListener
         s += "• Активное окно (пакет): " + (GyroAimService.getForegroundPackage().isEmpty()
                 ? "неизвестно" : GyroAimService.getForegroundPackage()) + "\n";
         s += "• Целевая игра: " + (GyroAimService.getTargetPackage().isEmpty()
-                ? "любая (авто)" : GyroAimService.getTargetPackage()) + "\n";
+                ? "авто-поиск" : GyroAimService.getTargetPackage()) + "\n";
+        s += "• Найдено кандидатов: " + (GyroAimService.getCandidatePackages().isEmpty()
+                ? "0 (нажми «Выбрать игру»)" : String.valueOf(GyroAimService.getCandidatePackages().split(",").length)) + "\n";
         s += "• Игра в фокусе: " + (GyroAimService.isMinecraftForeground() ? "✅ да" : "нет") + "\n";
         s += "• Сохранённое смещение: " + String.format("%.4f / %.4f / %.4f",
                 p.getFloat("bias_x", 0f), p.getFloat("bias_y", 0f), p.getFloat("bias_z", 0f)) + "\n";
