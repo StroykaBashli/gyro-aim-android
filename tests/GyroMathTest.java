@@ -225,6 +225,22 @@ public class GyroMathTest {
         eq(zn[1], 0.50f, 0.001f, "next zone y");
         float[] zn2 = SwipeZones.nextZone(zn[0], zn[1]);
         eq(zn2[0], 0.32f, 0.001f, "third zone x");
+
+        // Spike rejection and slow bias drift tracking
+        float[] spike = GyroMath.limitRateStep(30f, -28f, 0.2f, -0.1f, 3.5f);
+        eq(spike[0], 3.7f, 0.001f, "spike yaw clamped");
+        eq(spike[1], -3.6f, 0.001f, "spike pitch clamped");
+        float[] steady = GyroMath.limitRateStep(5f, 4f, 2f, 1f, 3.5f);
+        eq(steady[0], 5f, 0.001f, "sustained turn not clamped");
+        eq(steady[1], 4f, 0.001f, "sustained tilt not clamped");
+        float[] tracked = GyroCalibration.trackBias(
+                new float[]{0.01f, -0.02f, 0f}, new float[]{0.11f, -0.02f, 0.05f}, 0.10f);
+        eq(tracked[0], 0.02f, 0.0001f, "bias drift tracks x");
+        eq(tracked[1], -0.02f, 0.0001f, "bias drift unchanged y");
+        eq(tracked[2], 0.005f, 0.0001f, "bias drift tracks z");
+        float[] clampedAlpha = GyroCalibration.trackBias(
+                new float[]{0f, 0f, 0f}, new float[]{1f, 1f, 1f}, 5f);
+        eq(clampedAlpha[0], 1f, 0.0001f, "trackBias alpha clamped");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

@@ -144,6 +144,21 @@ public final class GyroMath {
     }
 
     /**
+     * Reject single-frame sensor spikes while still allowing fast sustained turns.
+     * Limits the change of each rate relative to the previous frame to maxDelta (rad/s).
+     * At 60 Hz a default of 3.5 rad/s lets a full-speed 10 rad/s flick develop in ~3 frames
+     * but clamps implausible 30+ rad/s glitches.
+     */
+    public static float[] limitRateStep(float yaw, float pitch,
+                                        float prevYaw, float prevPitch, float maxDelta) {
+        if (maxDelta <= 0f) return new float[]{yaw, pitch};
+        return new float[]{
+                clamp(yaw, prevYaw - maxDelta, prevYaw + maxDelta),
+                clamp(pitch, prevPitch - maxDelta, prevPitch + maxDelta)
+        };
+    }
+
+    /**
      * Compute delta angle handling wrap-around at +/-180 degrees.
      */
     public static float angleDelta(float current, float previous) {

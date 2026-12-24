@@ -64,6 +64,22 @@ public final class GyroCalibration {
                 Math.max(Math.abs(sample[1]), Math.abs(sample[2]))) <= maxRateRadPerSec;
     }
 
+    /** Blend a slowly-updated stationary bias estimate into the current bias. */
+    public static float[] trackBias(float[] currentBias, float[] measuredBias, float alpha) {
+        if (currentBias == null || measuredBias == null || currentBias.length < 3
+                || measuredBias.length < 3) return currentBias;
+        float a = clamp(alpha, 0f, 1f);
+        return new float[]{
+                currentBias[0] + a * (measuredBias[0] - currentBias[0]),
+                currentBias[1] + a * (measuredBias[1] - currentBias[1]),
+                currentBias[2] + a * (measuredBias[2] - currentBias[2])
+        };
+    }
+
+    private static float clamp(float v, float min, float max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
     /** Clamp stored bias so a bad calibration cannot break control. */
     public static float[] clampBias(float[] bias, float maxAbs) {
         float[] out = new float[3];

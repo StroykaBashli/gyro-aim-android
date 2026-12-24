@@ -67,9 +67,13 @@ public class OverlayService extends Service implements SensorEventListener {
 
     // automatic stationary bias calibration at start / when enabling gyro
     private boolean autoCalibrating = false;
-    private boolean autoCalibUsedThisSession = false;
+    private int autoCalibAttempts = 0;
     private final List<float[]> autoCalibSamples = new ArrayList<>();
     private long autoCalibStartMs = 0;
+    private final List<float[]> driftSamples = new ArrayList<>();
+    private long lastDriftUpdateMs = 0;
+    private float lastYawRate = 0f;
+    private float lastPitchRate = 0f;
 
     // settings
     private float sensitivity = 1.0f;
@@ -131,6 +135,14 @@ public class OverlayService extends Service implements SensorEventListener {
             GyroAimService.applySettings(svc.onlyInMinecraft, svc.autoEnableInMinecraft,
                     svc.swipeAreaX, svc.swipeAreaY, svc.durationScale, svc.shortSteps,
                     svc.targetPackage, svc.candidatePackages);
+        }
+    }
+
+    /** Called when the player returns to the game: allow one more auto-calibration attempt. */
+    public static void notifyGameEntered() {
+        OverlayService svc = instance;
+        if (svc != null && !svc.autoCalibrating && !svc.calibrating) {
+            svc.autoCalibAttempts = 0;
         }
     }
 
@@ -420,7 +432,7 @@ public class OverlayService extends Service implements SensorEventListener {
 
     private void startAutoCalibration() {
         autoCalibrating = true;
-        autoCalibUsedThisSession = true;
+        autoCalibAttempts++;
         autoCalibSamples.clear();
         autoCalibStartMs = System.currentTimeMillis();
         resetMotionState();
@@ -533,6 +545,9 @@ public class OverlayService extends Service implements SensorEventListener {
         lastTimestampNs = 0;
         smoothDx = 0f;
         smoothDy = 0f;
+        lastYawRate = 0f;
+        lastPitchRate = 0f;
+        driftSamples.clear();
         hasLastOrientation = false;
         lastDisplayRotation = getDisplayRotation();
     }
@@ -564,7 +579,7 @@ public class OverlayService extends Service implements SensorEventListener {
         boolean sensorOnly = calibrating && GyroAimService.isConnected();
         if (!sensorOnly && (!GyroAimService.isEnabled() || !GyroAimService.isConnected())) {
             resetMotionState();
-            if (!GyroAimService.isEnabled()) autoCalibUsedThisSession = false;
+            if (!GyroAimService.isEnabled()) autoCalibAttempts = 0;
             return;
         }
         if (sensorOnly) {
@@ -574,7 +589,7 @@ public class OverlayService extends Service implements SensorEventListener {
             }
             return;
         }
-        if (gyroSensor != null && !autoCalibrating && !calibrating && !autoCalibUsedThisSession) {
+        if (gyroSensor != null && !autoCalibrating && !calibrating && autoCalibAttempts < 3) {
             startAutoCalibration();
         }
         if (autoCalibrating) {
@@ -607,6 +622,14 @@ public class OverlayService extends Service implements SensorEventListener {
         lastTimestampNs = event.timestamp;
 
         float[] corrected = GyroCalibration.subtractBias(event.values, bias);
+        if (GyroCalibration.isStationary(corrected, 0.03f)) {
+            driftSamples.add(new float[]{event.values[0], event.values[1], event.values[2]});
+            if (driftSamples.size() >= 60 && System.currentTimeMillis() - lastDriftUpdateMs > 4000) {
+                updateSlowDrift();
+            }
+        } else {
+            driftSamples.clear();
+        }
         int displayRotation = getDisplayRotation();
         if (lastDisplayRotation != -1 && displayRotation != lastDisplayRotation) {
             // Screen rotated while playing: drop stale integration state.
@@ -624,8 +647,12 @@ public class OverlayService extends Service implements SensorEventListener {
             yawRateRaw = mapped[0];
             pitchRateRaw = mapped[1];
         }
-        float yawRate = GyroMath.applyDeadzone(yawRateRaw, deadzone);
-        float pitchRate = GyroMath.applyDeadzone(pitchRateRaw, deadzone);
+        float[] guarded = GyroMath.limitRateStep(yawRateRaw, pitchRateRaw,
+                lastYawRate, lastPitchRate, 3.5f);
+        lastYawRate = guarded[0];
+        lastPitchRate = guarded[1];
+        float yawRate = GyroMath.applyDeadzone(guarded[0], deadzone);
+        float pitchRate = GyroMath.applyDeadzone(guarded[1], deadzone);
 
         if (yawRate == 0f && pitchRate == 0f) {
             smoothDx = GyroMath.smooth(smoothDx, 0f, 0.3f);
@@ -653,6 +680,29 @@ public class OverlayService extends Service implements SensorEventListener {
         GyroAimService.enqueueSwipe(axes[0], axes[1]);
         smoothDx *= 0.35f;
         smoothDy *= 0.35f;
+    }
+
+    /** Slowly correct residual bias while the phone is completely still (thermal drift). */
+    private void updateSlowDrift() {
+        float[][] samples = driftSamples.toArray(new float[0][]);
+        driftSamples.clear();
+        lastDriftUpdateMs = System.currentTimeMillis();
+        if (samples.length < 60) return;
+        float[] measured = GyroCalibration.computeBias(samples, 0.08f);
+        float[] updated = GyroCalibration.clampBias(
+                GyroCalibration.trackBias(bias, measured, 0.10f), 0.35f);
+        float delta = Math.max(Math.abs(updated[0] - bias[0]),
+                Math.max(Math.abs(updated[1] - bias[1]), Math.abs(updated[2] - bias[2])));
+        if (delta > 0.0015f) {
+            bias = updated;
+            getSharedPreferences("gyroaim", MODE_PRIVATE).edit()
+                    .putFloat("bias_x", updated[0])
+                    .putFloat("bias_y", updated[1])
+                    .putFloat("bias_z", updated[2])
+                    .apply();
+            GyroAimService.logGesture(String.format("дрейф bias %.3f/%.3f/%.3f",
+                    updated[0], updated[1], updated[2]));
+        }
     }
 
     private void handleRotationVector(SensorEvent event) {
@@ -693,6 +743,11 @@ public class OverlayService extends Service implements SensorEventListener {
         float dpitch = pitchDeg - lastPitchDeg;
         lastYawDeg = yawDeg;
         lastPitchDeg = pitchDeg;
+        float[] guarded = GyroMath.limitRateStep(dyaw, dpitch, lastYawRate, lastPitchRate, 40f);
+        lastYawRate = guarded[0];
+        lastPitchRate = guarded[1];
+        dyaw = guarded[0];
+        dpitch = guarded[1];
 
         float dzDeg = deadzone * 2.0f;
         dyaw = GyroMath.applyDeadzone(dyaw, dzDeg);
