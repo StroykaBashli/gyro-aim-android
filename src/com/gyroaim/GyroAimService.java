@@ -2,6 +2,7 @@ package com.gyroaim;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.Intent;
 import android.graphics.Path;
 import android.os.Build;
 import android.util.DisplayMetrics;
@@ -82,6 +83,24 @@ public class GyroAimService extends AccessibilityService {
         instance = this;
         resetGestureState();
         refreshForegroundPackage();
+        autoStartOverlayIfNeeded();
+    }
+
+    /** Resume the floating button automatically after service restart / phone reboot. */
+    private void autoStartOverlayIfNeeded() {
+        try {
+            android.content.SharedPreferences p = getSharedPreferences("gyroaim", MODE_PRIVATE);
+            if (!p.getBoolean("autostart_overlay", false)) return;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M
+                    && !android.provider.Settings.canDrawOverlays(this)) return;
+            if (OverlayService.isRunning()) return;
+            Intent i = new Intent(this, OverlayService.class);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                startForegroundService(i);
+            } else {
+                startService(i);
+            }
+        } catch (Exception ignored) {}
     }
 
     /** Detect current foreground window immediately when the accessibility service connects. */

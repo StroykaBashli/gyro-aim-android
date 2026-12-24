@@ -371,6 +371,8 @@ public class OverlayService extends Service implements SensorEventListener {
                         long dt = System.currentTimeMillis() - touchDownTime;
                         if (!moved) {
                             if (dt > 700) {
+                                getSharedPreferences("gyroaim", MODE_PRIVATE)
+                                        .edit().putBoolean("autostart_overlay", false).apply();
                                 Toast.makeText(OverlayService.this, "Gyro Aim выключен", Toast.LENGTH_SHORT).show();
                                 stopSelf();
                             } else {

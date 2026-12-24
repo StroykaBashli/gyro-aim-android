@@ -33,6 +33,7 @@ public class GyroControlReceiver extends BroadcastReceiver {
                 }
             }
         } else if (ACTION_STOP.equals(action)) {
+            prefs.edit().putBoolean("autostart_overlay", false).apply();
             context.stopService(new Intent(context, OverlayService.class));
             GyroAimService.setEnabled(false);
         } else if (ACTION_FLIP_X.equals(action)) {
