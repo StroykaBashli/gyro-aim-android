@@ -241,6 +241,21 @@ public class GyroMathTest {
         float[] clampedAlpha = GyroCalibration.trackBias(
                 new float[]{0f, 0f, 0f}, new float[]{1f, 1f, 1f}, 5f);
         eq(clampedAlpha[0], 1f, 0.0001f, "trackBias alpha clamped");
+
+        // fitStroke: displacement preserved and endpoints inside safe margins
+        float[] fs1 = GyroMath.fitStroke(734f, 350f, 120f, -30f, 1080f, 720f, 24f);
+        eq(fs1[0], 734f, 0.001f, "fitStroke start x unchanged");
+        eq(fs1[2] - fs1[0], 120f, 0.001f, "fitStroke dx preserved");
+        eq(fs1[3] - fs1[1], -30f, 0.001f, "fitStroke dy preserved");
+        float[] fs2 = GyroMath.fitStroke(980f, 350f, 150f, 0f, 1080f, 720f, 24f);
+        ok(fs2[2] <= 1056f && fs2[0] >= 24f, "fitStroke right edge inside margin");
+        eq(fs2[2] - fs2[0], 150f, 0.001f, "fitStroke shifted, dx preserved");
+        float[] fs3 = GyroMath.fitStroke(40f, 350f, -400f, 0f, 1080f, 720f, 24f);
+        ok(fs3[0] >= 24f && fs3[2] >= 24f, "fitStroke oversized swipe clamped inside");
+        ok(!TargetMatcher.shouldDispatch(true, "com.random.craftnotes", "", "com.mojang.minecraftpe"),
+                "generic craft app blocked once candidates detected");
+        ok(TargetMatcher.shouldDispatch(true, "com.random.craftnotes", "", ""),
+                "generic craft allowed before candidates detected");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

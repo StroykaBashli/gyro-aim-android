@@ -159,6 +159,44 @@ public final class GyroMath {
     }
 
     /**
+     * Fit a swipe stroke inside the screen while preserving the exact requested displacement
+     * whenever possible. Returns {startX, startY, endX, endY}.
+     * If the displacement itself is larger than the available area, it is scaled down
+     * proportionally so neither endpoint ever leaves the safe margin.
+     */
+    public static float[] fitStroke(float startX, float startY, float dx, float dy,
+                                    float screenW, float screenH, float margin) {
+        float m = Math.min(margin, Math.min(screenW, screenH) * 0.25f);
+        float minX = m;
+        float maxX = screenW - m;
+        float minY = m;
+        float maxY = screenH - m;
+
+        // Scale down if a single axis cannot fit even at the opposite edge.
+        float scale = 1f;
+        if (Math.abs(dx) > maxX - minX) scale = Math.min(scale, (maxX - minX) / Math.abs(dx));
+        if (Math.abs(dy) > maxY - minY) scale = Math.min(scale, (maxY - minY) / Math.abs(dy));
+        dx *= scale;
+        dy *= scale;
+
+        float sx = clamp(startX, minX, maxX);
+        float sy = clamp(startY, minY, maxY);
+        float ex = sx + dx;
+        float ey = sy + dy;
+
+        if (ex < minX) { float shift = minX - ex; sx += shift; ex += shift; }
+        if (ex > maxX) { float shift = ex - maxX; sx -= shift; ex -= shift; }
+        if (ey < minY) { float shift = minY - ey; sy += shift; ey += shift; }
+        if (ey > maxY) { float shift = ey - maxY; sy -= shift; ey -= shift; }
+
+        sx = clamp(sx, minX, maxX);
+        sy = clamp(sy, minY, maxY);
+        ex = clamp(ex, minX, maxX);
+        ey = clamp(ey, minY, maxY);
+        return new float[]{sx, sy, ex, ey};
+    }
+
+    /**
      * Compute delta angle handling wrap-around at +/-180 degrees.
      */
     public static float angleDelta(float current, float previous) {

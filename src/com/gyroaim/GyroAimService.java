@@ -244,28 +244,22 @@ public class GyroAimService extends AccessibilityService {
 
         if (Math.abs(ndx) < 1.5f && Math.abs(ndy) < 1.5f) return;
 
-        float endX = startX + ndx;
-        float endY = startY + ndy;
-
-        float margin = 24f;
-        if (endX < margin) { float shift = margin - endX; startX += shift; endX += shift; }
-        if (endX > screenW - margin) { float shift = endX - (screenW - margin); startX -= shift; endX -= shift; }
-        if (endY < margin) { float shift = margin - endY; startY += shift; endY += shift; }
-        if (endY > screenH - margin) { float shift = endY - (screenH - margin); startY -= shift; endY -= shift; }
-
-        startX = GyroMath.clamp(startX, margin, screenW - margin);
-        startY = GyroMath.clamp(startY, margin, screenH - margin);
-        endX = GyroMath.clamp(endX, margin, screenW - margin);
-        endY = GyroMath.clamp(endY, margin, screenH - margin);
+        float[] fit = GyroMath.fitStroke(startX, startY, ndx, ndy, screenW, screenH, 24f);
+        startX = fit[0];
+        startY = fit[1];
+        float fitDx = fit[2] - startX;
+        float fitDy = fit[3] - startY;
+        float endX = fit[2];
+        float endY = fit[3];
 
         Path path = new Path();
         path.moveTo(startX, startY);
         // For longer swipes, add intermediate points for a smoother curve
-        float mag = Math.abs(ndx) + Math.abs(ndy);
+        float mag = Math.abs(fitDx) + Math.abs(fitDy);
         if (mag > 45f) {
-            float midX = startX + ndx * 0.5f;
-            float midY = startY + ndy * 0.5f;
-            float bow = GyroMath.clamp(ndy * 0.08f, -6f, 6f);
+            float midX = startX + fitDx * 0.5f;
+            float midY = startY + fitDy * 0.5f;
+            float bow = GyroMath.clamp(fitDy * 0.08f, -6f, 6f);
             path.quadTo(midX + bow, midY - bow, endX, endY);
         } else {
             path.lineTo(endX, endY);
@@ -288,7 +282,7 @@ public class GyroAimService extends AccessibilityService {
                 java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
                 java.util.Calendar.getInstance().get(java.util.Calendar.MINUTE),
                 java.util.Calendar.getInstance().get(java.util.Calendar.SECOND),
-                ndx, ndy, duration));
+                fitDx, fitDy, duration));
         try {
             svc.dispatchGesture(gesture, new GestureResultCallback() {
                 @Override

@@ -34,7 +34,9 @@ public final class TargetMatcher {
                 || lower.contains("mcpe")
                 || lower.contains("mcbedrock")
                 || lower.contains("minecraftpe")
-                || lower.contains("craft");
+                // Generic "craft" is accepted only before label-based candidates exist,
+                // so unrelated apps are not matched once real Minecraft is detected.
+                || (lower.contains("craft") && (candidatesCsv == null || candidatesCsv.isEmpty()));
     }
 
     public static boolean isGamePackage(String foregroundPackage, String targetPackage) {
