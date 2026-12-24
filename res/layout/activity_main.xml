@@ -21,7 +21,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Камера в Minecraft от наклона самого телефона  •  v1.5"
+            android:text="Камера в Minecraft от наклона самого телефона  •  v1.6"
             android:textColor="#9CC9FF"
             android:textSize="14sp"
             android:paddingTop="4dp"

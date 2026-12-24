@@ -54,6 +54,30 @@ public class GyroAimService extends AccessibilityService {
     public void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        refreshForegroundPackage();
+    }
+
+    /** Detect current foreground window immediately when the accessibility service connects. */
+    public static void refreshForegroundPackage() {
+        final GyroAimService svc = instance;
+        if (svc == null) return;
+        try {
+            java.util.List<android.view.accessibility.AccessibilityWindowInfo> windows = svc.getWindows();
+            if (windows != null) {
+                for (int i = windows.size() - 1; i >= 0; i--) {
+                    android.view.accessibility.AccessibilityWindowInfo w = windows.get(i);
+                    if (w == null || w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                    android.view.accessibility.AccessibilityNodeInfo root = w.getRoot();
+                    if (root != null) {
+                        CharSequence pkg = root.getPackageName();
+                        if (pkg != null) {
+                            lastForegroundIsMinecraft = MINECRAFT_PACKAGE.equals(pkg.toString());
+                            return;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     @Override

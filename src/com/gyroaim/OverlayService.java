@@ -5,7 +5,9 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -82,6 +84,27 @@ public class OverlayService extends Service implements SensorEventListener {
     private float gainKnee = 60f;
     private long lastSensorEventMs = 0;
 
+    private boolean screenReceiverRegistered = false;
+    private boolean pausedByScreenOff = false;
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String a = intent != null ? intent.getAction() : "";
+            if (Intent.ACTION_SCREEN_OFF.equals(a)) {
+                if (GyroAimService.isEnabled()) {
+                    pausedByScreenOff = true;
+                    GyroAimService.setEnabled(false);
+                    resetMotionState();
+                }
+            } else if (Intent.ACTION_SCREEN_ON.equals(a) && pausedByScreenOff) {
+                pausedByScreenOff = false;
+                GyroAimService.setEnabled(true);
+                updateBubbleText();
+                updateNotification();
+            }
+        }
+    };
+
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     public static boolean isRunning() { return instance != null; }
@@ -105,6 +128,7 @@ public class OverlayService extends Service implements SensorEventListener {
         loadSettings();
         createBubble();
         startSensors();
+        registerScreenReceiver();
     }
 
     @Override
@@ -113,6 +137,17 @@ public class OverlayService extends Service implements SensorEventListener {
         updateBubbleText();
         updateNotification();
         return START_STICKY;
+    }
+
+    private void registerScreenReceiver() {
+        if (screenReceiverRegistered) return;
+        try {
+            IntentFilter f = new IntentFilter();
+            f.addAction(Intent.ACTION_SCREEN_OFF);
+            f.addAction(Intent.ACTION_SCREEN_ON);
+            registerReceiver(screenReceiver, f);
+            screenReceiverRegistered = true;
+        } catch (Exception ignored) {}
     }
 
     private void startForegroundCompat() {
@@ -538,6 +573,10 @@ public class OverlayService extends Service implements SensorEventListener {
     @Override
     public void onDestroy() {
         instance = null;
+        if (screenReceiverRegistered) {
+            try { unregisterReceiver(screenReceiver); } catch (Exception ignored) {}
+            screenReceiverRegistered = false;
+        }
         if (sensorManager != null) sensorManager.unregisterListener(this);
         if (windowManager != null && bubble != null) {
             try { windowManager.removeView(bubble); } catch (Exception ignored) {}
