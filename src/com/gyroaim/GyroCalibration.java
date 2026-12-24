@@ -1,0 +1,69 @@
+package com.gyroaim;
+
+/**
+ * Pure math for gyroscope bias calibration.
+ * Collects stationary samples and computes a robust mean to subtract sensor drift.
+ */
+public final class GyroCalibration {
+
+    private GyroCalibration() {}
+
+    /**
+     * Compute mean of samples, rejecting outliers farther than maxDeviation from
+     * the median-of-three-ish robust center (mean after trimming min/max).
+     * Returns float[]{biasX, biasY, biasZ} in rad/s; float[]{0,0,0} if empty.
+     */
+    public static float[] computeBias(float[][] samples, float maxDeviation) {
+        if (samples == null || samples.length == 0) return new float[]{0f, 0f, 0f};
+
+        float[] out = new float[3];
+        for (int axis = 0; axis < 3; axis++) {
+            float sum = 0f;
+            int count = 0;
+            float min = Float.POSITIVE_INFINITY;
+            float max = Float.NEGATIVE_INFINITY;
+            for (float[] s : samples) {
+                if (s == null || s.length <= axis) continue;
+                float v = s[axis];
+                sum += v;
+                count++;
+                if (v < min) min = v;
+                if (v > max) max = v;
+            }
+            if (count == 0) { out[axis] = 0f; continue; }
+            float center = (sum - min - max) / Math.max(1, count - 2);
+            // second pass: reject outliers relative to trimmed center
+            float sum2 = 0f;
+            int count2 = 0;
+            for (float[] s : samples) {
+                if (s == null || s.length <= axis) continue;
+                float v = s[axis];
+                if (Math.abs(v - center) <= maxDeviation) {
+                    sum2 += v;
+                    count2++;
+                }
+            }
+            out[axis] = count2 > 0 ? sum2 / count2 : center;
+        }
+        return out;
+    }
+
+    /** Subtract bias from a 3-axis gyro sample in-place-safe (returns new array). */
+    public static float[] subtractBias(float[] sample, float[] bias) {
+        float[] out = new float[sample.length];
+        for (int i = 0; i < sample.length; i++) {
+            out[i] = sample[i] - (bias != null && i < bias.length ? bias[i] : 0f);
+        }
+        return out;
+    }
+
+    /** Clamp stored bias so a bad calibration cannot break control. */
+    public static float[] clampBias(float[] bias, float maxAbs) {
+        float[] out = new float[3];
+        if (bias == null) return out;
+        for (int i = 0; i < 3 && i < bias.length; i++) {
+            out[i] = GyroMath.clamp(bias[i], -maxAbs, maxAbs);
+        }
+        return out;
+    }
+}

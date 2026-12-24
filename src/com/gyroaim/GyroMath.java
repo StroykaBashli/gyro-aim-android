@@ -1,0 +1,112 @@
+package com.gyroaim;
+
+/**
+ * Pure math helpers for gyro aim. No Android dependencies so it can be unit-tested on the host.
+ */
+public final class GyroMath {
+
+    private GyroMath() {}
+
+    public static float clamp(float v, float min, float max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
+    public static float applyDeadzone(float v, float deadzone) {
+        if (Math.abs(v) < deadzone) return 0f;
+        // smooth ramp after deadzone to avoid jump
+        float sign = v > 0 ? 1f : -1f;
+        return sign * (Math.abs(v) - deadzone);
+    }
+
+    /**
+     * Map gyro rotation rates (rad/s) to screen swipe pixels.
+     *
+     * @param yawRateRadPerSec   rotation rate around the axis that corresponds to "turn left/right" (rad/s)
+     * @param pitchRateRadPerSec rotation rate around the axis that corresponds to "tilt up/down" (rad/s)
+     * @param dtSeconds          delta time in seconds
+     * @param sensitivity        user sensitivity multiplier
+     * @param pxPerDegreeBase    base pixels per degree of phone rotation
+     * @param invertX            invert horizontal
+     * @param invertY            invert vertical
+     * @return float[]{dx, dy} pixels to swipe
+     */
+    public static float[] ratesToSwipe(float yawRateRadPerSec, float pitchRateRadPerSec,
+                                       float dtSeconds, float sensitivity,
+                                       float pxPerDegreeBase,
+                                       boolean invertX, boolean invertY) {
+        float yawDeg = (float) Math.toDegrees(yawRateRadPerSec) * dtSeconds;
+        float pitchDeg = (float) Math.toDegrees(pitchRateRadPerSec) * dtSeconds;
+
+        float dx = yawDeg * pxPerDegreeBase * sensitivity;
+        float dy = pitchDeg * pxPerDegreeBase * sensitivity;
+
+        if (invertX) dx = -dx;
+        if (invertY) dy = -dy;
+
+        return new float[]{dx, dy};
+    }
+
+    /**
+     * Apply smoothing (exponential moving average) to a value.
+     * alpha=1 means no smoothing (use new value), alpha close to 0 means very smooth/slow.
+     */
+    public static float smooth(float previous, float current, float alpha) {
+        return previous + alpha * (current - previous);
+    }
+
+    /**
+     * Map sensor axes to screen yaw/pitch rates based on display rotation.
+     *
+     * Sensor coordinate system (phone): x = right, y = up, z = out of screen.
+     * Gyroscope reports rotation rate around these axes (rad/s).
+     * - values[0] = rate around X (pitching the phone top toward/away from you)
+     * - values[1] = rate around Y (rolling)
+     * - values[2] = rate around Z (yawing the phone flat on table / turning left-right when upright)
+     *
+     * For a phone held in landscape (which is how MC is usually played) we need to remap.
+     *
+     * @param sensorX gyro values[0]
+     * @param sensorY gyro values[1]
+     * @param sensorZ gyro values[2]
+     * @param displayRotation Surface.ROTATION_0/90/180/270 as int 0-3
+     * @return float[]{yawRate, pitchRate} in rad/s where yawRate>0 means "turn right", pitchRate>0 means "look down"
+     */
+    public static float[] mapGyroToYawPitch(float sensorX, float sensorY, float sensorZ, int displayRotation) {
+        float yawRate;
+        float pitchRate;
+        switch (displayRotation) {
+            case 1: // ROTATION_90 (landscape, usual)
+                // Phone rotated 90deg counterclockwise from natural portrait to landscape.
+                // In this orientation: turning the phone left/right is rotation around sensor Y.
+                // Tilting top/bottom toward you is rotation around sensor X.
+                yawRate = -sensorY;
+                pitchRate = sensorX;
+                break;
+            case 3: // ROTATION_270 (landscape reversed)
+                yawRate = sensorY;
+                pitchRate = -sensorX;
+                break;
+            case 2: // ROTATION_180 (portrait upside down)
+                yawRate = sensorZ;
+                pitchRate = -sensorX;
+                break;
+            case 0: // ROTATION_0 (portrait)
+            default:
+                // Upright portrait: turning left/right is around Z axis, tilt up/down around X.
+                yawRate = -sensorZ;
+                pitchRate = -sensorX;
+                break;
+        }
+        return new float[]{yawRate, pitchRate};
+    }
+
+    /**
+     * Compute delta angle handling wrap-around at +/-180 degrees.
+     */
+    public static float angleDelta(float current, float previous) {
+        float d = current - previous;
+        if (d > 180f) d -= 360f;
+        if (d < -180f) d += 360f;
+        return d;
+    }
+}

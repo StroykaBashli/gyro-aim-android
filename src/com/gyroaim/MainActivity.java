@@ -1,0 +1,208 @@
+package com.gyroaim;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+public class MainActivity extends Activity {
+
+    private static final int REQ_NOTIFICATIONS = 1234;
+
+    private TextView statusText;
+    private TextView sensLabel;
+    private TextView sensXLabel;
+    private TextView sensYLabel;
+    private TextView deadzoneLabel;
+    private TextView smoothingLabel;
+    private SeekBar sensSeek;
+    private SeekBar sensXSeek;
+    private SeekBar sensYSeek;
+    private SeekBar deadzoneSeek;
+    private SeekBar smoothingSeek;
+    private CheckBox invertX;
+    private CheckBox invertY;
+    private CheckBox onlyMc;
+    private CheckBox autoMc;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        statusText = findViewById(R.id.statusText);
+        sensLabel = findViewById(R.id.sensLabel);
+        sensXLabel = findViewById(R.id.sensXLabel);
+        sensYLabel = findViewById(R.id.sensYLabel);
+        deadzoneLabel = findViewById(R.id.deadzoneLabel);
+        smoothingLabel = findViewById(R.id.smoothingLabel);
+        sensSeek = findViewById(R.id.sensSeek);
+        sensXSeek = findViewById(R.id.sensXSeek);
+        sensYSeek = findViewById(R.id.sensYSeek);
+        deadzoneSeek = findViewById(R.id.deadzoneSeek);
+        smoothingSeek = findViewById(R.id.smoothingSeek);
+        invertX = findViewById(R.id.invertX);
+        invertY = findViewById(R.id.invertY);
+        onlyMc = findViewById(R.id.onlyMc);
+        autoMc = findViewById(R.id.autoMc);
+
+        SharedPreferences prefs = getSharedPreferences("gyroaim", MODE_PRIVATE);
+        float sens = prefs.getFloat("sensitivity", 1.0f);
+        float sensX = prefs.getFloat("sens_x", 1.0f);
+        float sensY = prefs.getFloat("sens_y", 1.0f);
+        float deadzone = prefs.getFloat("deadzone", 0.08f);
+        float smoothing = prefs.getFloat("smoothing", 0.55f);
+
+        sensSeek.setProgress(Math.max(0, Math.min(40, Math.round((sens - 0.2f) / 0.1f))));
+        sensLabel.setText(String.format("%.1fx", sens));
+
+        sensXSeek.setProgress(Math.max(0, Math.min(30, Math.round((sensX - 0.2f) / 0.1f))));
+        sensXLabel.setText(String.format("%.1fx", sensX));
+
+        sensYSeek.setProgress(Math.max(0, Math.min(30, Math.round((sensY - 0.2f) / 0.1f))));
+        sensYLabel.setText(String.format("%.1fx", sensY));
+
+        deadzoneSeek.setProgress(Math.max(0, Math.min(30, Math.round(deadzone / 0.01f))));
+        deadzoneLabel.setText(String.format("%.2f", deadzone));
+
+        smoothingSeek.setProgress(Math.max(0, Math.min(20, Math.round((smoothing - 0.05f) / 0.05f))));
+        smoothingLabel.setText(String.format("%.2f", smoothing));
+
+        invertX.setChecked(prefs.getBoolean("invert_x", false));
+        invertY.setChecked(prefs.getBoolean("invert_y", false));
+        onlyMc.setChecked(prefs.getBoolean("only_mc", true));
+        autoMc.setChecked(prefs.getBoolean("auto_mc", false));
+
+        sensSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
+                float v = 0.2f + p * 0.1f;
+                sensLabel.setText(String.format("%.1fx", v));
+                prefs.edit().putFloat("sensitivity", v).apply();
+            }
+        });
+        sensXSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
+                float v = 0.2f + p * 0.1f;
+                sensXLabel.setText(String.format("%.1fx", v));
+                prefs.edit().putFloat("sens_x", v).apply();
+            }
+        });
+        sensYSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
+                float v = 0.2f + p * 0.1f;
+                sensYLabel.setText(String.format("%.1fx", v));
+                prefs.edit().putFloat("sens_y", v).apply();
+            }
+        });
+        deadzoneSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
+                float v = p * 0.01f;
+                deadzoneLabel.setText(String.format("%.2f", v));
+                prefs.edit().putFloat("deadzone", v).apply();
+            }
+        });
+        smoothingSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
+                float v = 0.05f + p * 0.05f;
+                smoothingLabel.setText(String.format("%.2f", v));
+                prefs.edit().putFloat("smoothing", v).apply();
+            }
+        });
+
+        invertX.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("invert_x", c).apply());
+        invertY.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("invert_y", c).apply());
+        onlyMc.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("only_mc", c).apply());
+        autoMc.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("auto_mc", c).apply());
+
+        findViewById(R.id.btnAccessibility).setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                Toast.makeText(this, "Найди 'Gyro Aim' и включи его", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Не удалось открыть настройки: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
+
+        findViewById(R.id.btnOverlay).setOnClickListener(v -> {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                } else {
+                    Toast.makeText(this, "На этой версии Android разрешение не требуется", Toast.LENGTH_SHORT).show();
+                }
+            } catch (Exception e) {
+                Toast.makeText(this, "Ошибка: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
+
+        findViewById(R.id.btnStart).setOnClickListener(v -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Сначала дай разрешение 'Поверх других приложений' (кнопка 2)", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+            }
+            if (!GyroAimService.isConnected()) {
+                Toast.makeText(this, "Сначала включи Gyro Aim в Спец. возможностях (кнопка 1). Без этого поворот не сработает.", Toast.LENGTH_LONG).show();
+            }
+            Intent svc = new Intent(this, OverlayService.class);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc);
+                else startService(svc);
+                Toast.makeText(this, "Плавающая кнопка запущена. Открой Minecraft.", Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Не удалось запустить: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
+
+        findViewById(R.id.btnStop).setOnClickListener(v -> {
+            stopService(new Intent(this, OverlayService.class));
+            GyroAimService.setEnabled(false);
+            updateStatus();
+            Toast.makeText(this, "Gyro Aim остановлен", Toast.LENGTH_SHORT).show();
+        });
+
+        findViewById(R.id.btnOpenMc).setOnClickListener(v -> {
+            Intent launch = getPackageManager().getLaunchIntentForPackage("com.mojang.minecraftpe");
+            if (launch != null) startActivity(launch);
+            else Toast.makeText(this, "Minecraft не найден. Установи Minecraft Bedrock.", Toast.LENGTH_LONG).show();
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateStatus();
+    }
+
+    private void updateStatus() {
+        boolean overlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
+        boolean acc = GyroAimService.isConnected();
+        boolean running = OverlayService.isRunning();
+        boolean enabled = GyroAimService.isEnabled();
+        String s = "Статус:\n";
+        s += "• Спец. возможности: " + (acc ? "✅ ВКЛ" : "❌ ВЫКЛ (нужно включить)") + "\n";
+        s += "• Поверх других окон: " + (overlay ? "✅ ДА" : "❌ НЕТ") + "\n";
+        s += "• Сервис: " + (running ? "✅ запущен" : "⏹ остановлен") + "\n";
+        s += "• Minecraft в фокусе: " + (GyroAimService.isMinecraftForeground() ? "да" : "нет") + "\n";
+        s += "• Гиро: " + (enabled ? "✅ АКТИВЕН" : "⏸ пауза");
+        statusText.setText(s);
+    }
+
+    private abstract static class SimpleSeekBarListener implements SeekBar.OnSeekBarChangeListener {
+        @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+        @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+    }
+}

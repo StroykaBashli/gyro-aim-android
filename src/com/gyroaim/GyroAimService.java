@@ -1,0 +1,191 @@
+package com.gyroaim;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.graphics.Path;
+import android.os.Build;
+import android.util.DisplayMetrics;
+import android.view.accessibility.AccessibilityEvent;
+
+public class GyroAimService extends AccessibilityService {
+
+    public static final String MINECRAFT_PACKAGE = "com.mojang.minecraftpe";
+
+    private static GyroAimService instance = null;
+    private static boolean enabled = false;
+    private static boolean gestureBusy = false;
+    private static float pendingDx = 0f;
+    private static float pendingDy = 0f;
+    private static long lastGestureMs = 0L;
+
+    // Settings controlled by preferences / notification actions
+    private static boolean onlyInMinecraft = true;
+    private static boolean autoEnableInMinecraft = false;
+    private static float swipeAreaX = 0.68f;
+    private static float swipeAreaY = 0.48f;
+
+    public static boolean isConnected() { return instance != null; }
+    public static boolean isEnabled() { return enabled; }
+
+    public static void setEnabled(boolean v) {
+        enabled = v;
+        if (!v) {
+            synchronized (GyroAimService.class) {
+                pendingDx = 0f;
+                pendingDy = 0f;
+            }
+        }
+    }
+
+    public static void toggle() { setEnabled(!enabled); }
+
+    public static void applySettings(boolean onlyMc, boolean autoMc, float areaX, float areaY) {
+        onlyInMinecraft = onlyMc;
+        autoEnableInMinecraft = autoMc;
+        swipeAreaX = GyroMath.clamp(areaX, 0.15f, 0.9f);
+        swipeAreaY = GyroMath.clamp(areaY, 0.15f, 0.85f);
+    }
+
+    @Override
+    public void onServiceConnected() {
+        super.onServiceConnected();
+        instance = this;
+    }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event == null) return;
+        int type = event.getEventType();
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            CharSequence pkg = event.getPackageName();
+            String packageName = pkg != null ? pkg.toString() : "";
+            lastForegroundIsMinecraft = MINECRAFT_PACKAGE.equals(packageName);
+            if (lastForegroundIsMinecraft) {
+                if (autoEnableInMinecraft && !enabled) {
+                    setEnabled(true);
+                    if (OverlayService.isRunning()) OverlayService.refreshUi();
+                }
+            } else if (enabled) {
+                // Pause while leaving Minecraft: do not swallow gestures in other apps.
+                // Do not permanently disable: user may switch back.
+                synchronized (GyroAimService.class) {
+                    pendingDx = 0f;
+                    pendingDy = 0f;
+                }
+            }
+        }
+    }
+
+    public static boolean isMinecraftForeground() {
+        return lastForegroundIsMinecraft;
+    }
+
+    private static volatile boolean lastForegroundIsMinecraft = false;
+
+    @Override
+    public void onInterrupt() {
+        gestureBusy = false;
+    }
+
+    @Override
+    public void onDestroy() {
+        instance = null;
+        enabled = false;
+        super.onDestroy();
+    }
+
+    public static synchronized void enqueueSwipe(float dx, float dy) {
+        if (instance == null || !enabled) return;
+        if (onlyInMinecraft && !lastForegroundIsMinecraft) return;
+        pendingDx += dx;
+        pendingDy += dy;
+        pendingDx = GyroMath.clamp(pendingDx, -220f, 220f);
+        pendingDy = GyroMath.clamp(pendingDy, -220f, 220f);
+        flushSwipe();
+    }
+
+    private static synchronized void flushSwipe() {
+        final GyroAimService svc = instance;
+        if (svc == null || !enabled) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+        if (gestureBusy) return;
+
+        float dx = pendingDx;
+        float dy = pendingDy;
+        if (Math.abs(dx) < 1.0f && Math.abs(dy) < 1.0f) return;
+
+        long now = System.currentTimeMillis();
+        if (now - lastGestureMs < 8) return;
+
+        pendingDx = 0f;
+        pendingDy = 0f;
+
+        DisplayMetrics dm = svc.getResources().getDisplayMetrics();
+        float screenW = dm.widthPixels;
+        float screenH = dm.heightPixels;
+
+        float startX = screenW * swipeAreaX;
+        float startY = screenH * swipeAreaY;
+
+        float maxMove = Math.min(screenW, screenH) * 0.18f;
+        float ndx = GyroMath.clamp(dx, -maxMove, maxMove);
+        float ndy = GyroMath.clamp(dy, -maxMove, maxMove);
+
+        if (Math.abs(ndx) < 1.5f && Math.abs(ndy) < 1.5f) return;
+
+        float endX = startX + ndx;
+        float endY = startY + ndy;
+
+        float margin = 24f;
+        if (endX < margin) { float shift = margin - endX; startX += shift; endX += shift; }
+        if (endX > screenW - margin) { float shift = endX - (screenW - margin); startX -= shift; endX -= shift; }
+        if (endY < margin) { float shift = margin - endY; startY += shift; endY += shift; }
+        if (endY > screenH - margin) { float shift = endY - (screenH - margin); startY -= shift; endY -= shift; }
+
+        startX = GyroMath.clamp(startX, margin, screenW - margin);
+        startY = GyroMath.clamp(startY, margin, screenH - margin);
+        endX = GyroMath.clamp(endX, margin, screenW - margin);
+        endY = GyroMath.clamp(endY, margin, screenH - margin);
+
+        Path path = new Path();
+        path.moveTo(startX, startY);
+        // For longer swipes, add intermediate points for a smoother curve
+        float mag = Math.abs(ndx) + Math.abs(ndy);
+        if (mag > 45f) {
+            float midX = startX + ndx * 0.5f;
+            float midY = startY + ndy * 0.5f;
+            float bow = GyroMath.clamp(ndy * 0.08f, -6f, 6f);
+            path.quadTo(midX + bow, midY - bow, endX, endY);
+        } else {
+            path.lineTo(endX, endY);
+        }
+
+        long duration = 12;
+        if (mag > 40) duration = 16;
+        if (mag > 100) duration = 24;
+
+        GestureDescription.StrokeDescription stroke =
+                new GestureDescription.StrokeDescription(path, 0, duration, false);
+        GestureDescription.Builder builder = new GestureDescription.Builder();
+        builder.addStroke(stroke);
+        GestureDescription gesture = builder.build();
+
+        gestureBusy = true;
+        lastGestureMs = now;
+        try {
+            svc.dispatchGesture(gesture, new GestureResultCallback() {
+                @Override
+                public void onCompleted(GestureDescription gestureDescription) {
+                    gestureBusy = false;
+                    flushSwipe();
+                }
+                @Override
+                public void onCancelled(GestureDescription gestureDescription) {
+                    gestureBusy = false;
+                }
+            }, null);
+        } catch (Exception e) {
+            gestureBusy = false;
+        }
+    }
+}

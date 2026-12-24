@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0F141A">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="🌀 Gyro Aim"
+            android:textSize="30sp"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Камера в Minecraft от наклона самого телефона  •  v1.2"
+            android:textColor="#9CC9FF"
+            android:textSize="14sp"
+            android:paddingTop="4dp"
+            android:paddingBottom="16dp" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Статус: ..."
+            android:textColor="#E6F1FF"
+            android:textSize="15sp"
+            android:background="#1A2330"
+            android:padding="14dp"
+            android:lineSpacingExtra="3dp" />
+
+        <Button
+            android:id="@+id/btnAccessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="1. Включить спец. возможности (Gyro Aim)" />
+
+        <Button
+            android:id="@+id/btnOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="2. Разрешить показ поверх игр" />
+
+        <Button
+            android:id="@+id/btnStart"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="3. Запустить плавающую кнопку" />
+
+        <Button
+            android:id="@+id/btnOpenMc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Открыть Minecraft" />
+
+        <Button
+            android:id="@+id/btnStop"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Остановить" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Основная чувствительность"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:paddingTop="22dp" />
+
+        <SeekBar
+            android:id="@+id/sensSeek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="40"
+            android:progress="8" />
+
+        <TextView
+            android:id="@+id/sensLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1.0x"
+            android:textColor="#D7E7F7"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Отдельно по осям X (поворот) / Y (наклон)"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:paddingTop="14dp" />
+
+        <SeekBar
+            android:id="@+id/sensXSeek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="30"
+            android:progress="8" />
+
+        <TextView
+            android:id="@+id/sensXLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1.0x"
+            android:textColor="#D7E7F7"
+            android:textSize="14sp" />
+
+        <SeekBar
+            android:id="@+id/sensYSeek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="30"
+            android:progress="8" />
+
+        <TextView
+            android:id="@+id/sensYLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1.0x"
+            android:textColor="#D7E7F7"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Мёртвая зона (анти-дрожание)"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:paddingTop="16dp" />
+
+        <SeekBar
+            android:id="@+id/deadzoneSeek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="30"
+            android:progress="8" />
+
+        <TextView
+            android:id="@+id/deadzoneLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="0.08"
+            android:textColor="#D7E7F7"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Сглаживание (выше = плавнее, но с задержкой)"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:paddingTop="16dp" />
+
+        <SeekBar
+            android:id="@+id/smoothingSeek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="20"
+            android:progress="10" />
+
+        <TextView
+            android:id="@+id/smoothingLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="0.55"
+            android:textColor="#D7E7F7"
+            android:textSize="14sp" />
+
+        <CheckBox
+            android:id="@+id/invertX"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Инвертировать горизонталь (влево/вправо)"
+            android:textColor="#FFFFFF"
+            android:paddingTop="12dp" />
+
+        <CheckBox
+            android:id="@+id/invertY"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Инвертировать вертикаль (вверх/вниз)"
+            android:textColor="#FFFFFF" />
+
+        <CheckBox
+            android:id="@+id/onlyMc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Работать только когда Minecraft на экране"
+            android:textColor="#FFFFFF"
+            android:paddingTop="8dp" />
+
+        <CheckBox
+            android:id="@+id/autoMc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Авто-включать гиро при входе в Minecraft"
+            android:textColor="#FFFFFF" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Как пользоваться"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:paddingTop="20dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1) Включи пункты 1 и 2.\n2) Нажми «Запустить плавающую кнопку».\n3) Открой Minecraft (сенсорное управление).\n4) Нажми плавающую кнопку — «ГИРО: ВКЛ».\n5) Поворачивай/наклоняй сам телефон — камера поворачивается.\n\nКнопка:\n• Тап — вкл/пауза\n• Двойной тап — калибровка смещения гироскопа (держи неподвижно ~1 сек, убирает дрейф)\n• Долгое нажатие — закрыть\n• Перетаскивание — переместить\n\nТакже есть кнопки в уведомлении: ВКЛ/Пауза и Стоп."
+            android:textColor="#C7D5E3"
+            android:textSize="13sp"
+            android:lineSpacingExtra="4dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="24dp" />
+
+    </LinearLayout>
+</ScrollView>

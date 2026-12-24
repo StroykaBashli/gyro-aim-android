@@ -1,0 +1,117 @@
+import com.gyroaim.GyroMath;
+import com.gyroaim.GyroCalibration;
+
+public class GyroMathTest {
+    static int passed = 0;
+    static int failed = 0;
+
+    static void ok(boolean cond, String name) {
+        if (cond) { passed++; System.out.println("PASS: " + name); }
+        else { failed++; System.out.println("FAIL: " + name); }
+    }
+
+    static void eq(float a, float b, float eps, String name) {
+        ok(Math.abs(a - b) <= eps, name + " (got " + a + " expected " + b + ")");
+    }
+
+    public static void main(String[] args) {
+        // clamp
+        eq(GyroMath.clamp(5, 0, 10), 5, 0.001f, "clamp inside");
+        eq(GyroMath.clamp(-5, 0, 10), 0, 0.001f, "clamp low");
+        eq(GyroMath.clamp(15, 0, 10), 10, 0.001f, "clamp high");
+
+        // deadzone
+        eq(GyroMath.applyDeadzone(0.05f, 0.1f), 0f, 0.001f, "deadzone inside");
+        eq(GyroMath.applyDeadzone(-0.05f, 0.1f), 0f, 0.001f, "deadzone inside neg");
+        eq(GyroMath.applyDeadzone(0.3f, 0.1f), 0.2f, 0.001f, "deadzone above");
+        eq(GyroMath.applyDeadzone(-0.3f, 0.1f), -0.2f, 0.001f, "deadzone below neg");
+
+        // angleDelta wrap
+        eq(GyroMath.angleDelta(179f, -179f), -2f, 0.001f, "angle wrap positive");
+        eq(GyroMath.angleDelta(-179f, 179f), 2f, 0.001f, "angle wrap negative");
+        eq(GyroMath.angleDelta(10f, 5f), 5f, 0.001f, "angle normal");
+
+        // ratesToSwipe basic
+        float[] s = GyroMath.ratesToSwipe((float)Math.toRadians(90), 0f, 1.0f, 1.0f, 10f, false, false);
+        // 90 deg/s * 1s * 10 px/deg = 900
+        eq(s[0], 900f, 1.0f, "ratesToSwipe yaw");
+        eq(s[1], 0f, 0.001f, "ratesToSwipe pitch zero");
+
+        float[] s2 = GyroMath.ratesToSwipe((float)Math.toRadians(10), (float)Math.toRadians(-5), 0.1f, 2.0f, 10f, false, false);
+        // yaw: 10 deg * 0.1? wait: toDegrees(rate)*dt gives degrees moved = 10*0.1 = 1 deg; *10*2 = 20
+        eq(s2[0], 20f, 0.5f, "ratesToSwipe scaled yaw");
+        eq(s2[1], -10f, 0.5f, "ratesToSwipe scaled pitch");
+
+        float[] s3 = GyroMath.ratesToSwipe((float)Math.toRadians(10), (float)Math.toRadians(5), 0.1f, 1.0f, 10f, true, true);
+        eq(s3[0], -10f, 0.5f, "ratesToSwipe invertX");
+        eq(s3[1], -5f, 0.5f, "ratesToSwipe invertY");
+
+        // mapGyroToYawPitch
+        // ROTATION_0 (portrait): yawRate = -sensorZ, pitchRate = -sensorX
+        float[] m0 = GyroMath.mapGyroToYawPitch(1f, 2f, 3f, 0);
+        eq(m0[0], -3f, 0.001f, "map rot0 yaw from Z");
+        eq(m0[1], -1f, 0.001f, "map rot0 pitch from X");
+
+        // ROTATION_90 (landscape): yawRate = -sensorY, pitchRate = sensorX
+        float[] m1 = GyroMath.mapGyroToYawPitch(1f, 2f, 3f, 1);
+        eq(m1[0], -2f, 0.001f, "map rot90 yaw from -Y");
+        eq(m1[1], 1f, 0.001f, "map rot90 pitch from X");
+
+        // ROTATION_270
+        float[] m3 = GyroMath.mapGyroToYawPitch(1f, 2f, 3f, 3);
+        eq(m3[0], 2f, 0.001f, "map rot270 yaw from Y");
+        eq(m3[1], -1f, 0.001f, "map rot270 pitch from -X");
+
+        // smooth
+        eq(GyroMath.smooth(0f, 10f, 1f), 10f, 0.001f, "smooth alpha1");
+        eq(GyroMath.smooth(0f, 10f, 0f), 0f, 0.001f, "smooth alpha0");
+        eq(GyroMath.smooth(0f, 10f, 0.5f), 5f, 0.001f, "smooth alpha0.5");
+
+
+        // extra: deadzone preserves sign
+        eq(GyroMath.applyDeadzone(0.1f, 0.1f), 0f, 0.001f, "deadzone boundary");
+        eq(GyroMath.applyDeadzone(0.11f, 0.1f), 0.01f, 0.001f, "deadzone just above");
+
+        // ROTATION_180
+        float[] m2 = GyroMath.mapGyroToYawPitch(1f, 2f, 3f, 2);
+        eq(m2[0], 3f, 0.001f, "map rot180 yaw from Z");
+        eq(m2[1], -1f, 0.001f, "map rot180 pitch from -X");
+
+        // angleDelta zero
+        eq(GyroMath.angleDelta(30f, 30f), 0f, 0.001f, "angle delta zero");
+
+        // GyroCalibration
+        float[][] stationary = {
+            {0.01f, -0.02f, 0.03f},
+            {0.02f, -0.01f, 0.02f},
+            {0.01f, -0.02f, 0.03f},
+            {0.02f, -0.01f, 0.02f},
+            {2.5f, -3.0f, 1.0f} // outlier from bump
+        };
+        float[] bias = GyroCalibration.computeBias(stationary, 0.2f);
+        eq(bias[0], 0.015f, 0.002f, "calibration bias X ignores outlier");
+        eq(bias[1], -0.015f, 0.002f, "calibration bias Y ignores outlier");
+        eq(bias[2], 0.025f, 0.002f, "calibration bias Z ignores outlier");
+
+        float[] corrected = GyroCalibration.subtractBias(new float[]{0.515f, -0.515f, 1.025f}, bias);
+        eq(corrected[0], 0.5f, 0.003f, "subtractBias X");
+        eq(corrected[1], -0.5f, 0.003f, "subtractBias Y");
+        eq(corrected[2], 1.0f, 0.003f, "subtractBias Z");
+
+        float[] clamped = GyroCalibration.clampBias(new float[]{5f, -5f, 0.1f}, 0.5f);
+        eq(clamped[0], 0.5f, 0.001f, "clampBias high");
+        eq(clamped[1], -0.5f, 0.001f, "clampBias low");
+        eq(clamped[2], 0.1f, 0.001f, "clampBias inside");
+
+        float[] emptyBias = GyroCalibration.computeBias(new float[][]{}, 0.2f);
+        eq(emptyBias[0], 0f, 0.001f, "computeBias empty");
+
+        // Simulated pipeline: 30 deg/s yaw in landscape for 1.0s at 1.0x -> 30 deg * 14 px/deg = 420 px
+        float[] inp = GyroMath.mapGyroToYawPitch(0f, -(float)Math.toRadians(30), 0f, 1);
+        float[] sw = GyroMath.ratesToSwipe(inp[0], inp[1], 1.0f, 1.0f, 14f, false, false);
+        eq(sw[0], 420f, 1.0f, "pipeline landscape yaw 30deg -> 420px");
+        System.out.println("---");
+        System.out.println("Passed: " + passed + " Failed: " + failed);
+        if (failed > 0) System.exit(1);
+    }
+}
