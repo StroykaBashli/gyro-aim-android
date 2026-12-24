@@ -8,6 +8,8 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Display;
 import android.view.Surface;
 import android.view.WindowManager;
@@ -22,6 +24,8 @@ public class DiagnosticsActivity extends Activity implements SensorEventListener
     private Sensor gyro;
     private long lastUiMs = 0;
     private float lastX, lastY, lastZ;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private long pulseToken = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,17 +44,35 @@ public class DiagnosticsActivity extends Activity implements SensorEventListener
             OverlayService.refreshUi();
             Toast.makeText(this, "Смещение гироскопа сброшено", Toast.LENGTH_SHORT).show();
         });
-        findViewById(R.id.btnTestPulse).setOnClickListener(v -> {
-            if (!GyroAimService.isConnected()) {
-                Toast.makeText(this, "Сначала включи Gyro Aim в Спец. возможностях", Toast.LENGTH_LONG).show();
-            } else if (!GyroAimService.isMinecraftForeground()) {
-                Toast.makeText(this, "Открой Minecraft и вернись сюда не надо — пульс работает только в MC", Toast.LENGTH_LONG).show();
-            } else {
-                GyroAimService.enqueueSwipe(60f, 0f);
-                Toast.makeText(this, "Тестовый импульс отправлен", Toast.LENGTH_SHORT).show();
-            }
-        });
+        findViewById(R.id.btnTestPulse).setOnClickListener(v -> schedulePulse(80f, 0f, "вправо"));
+        findViewById(R.id.btnTestPulseUp).setOnClickListener(v -> schedulePulse(0f, -80f, "вверх"));
         renderStatic();
+    }
+
+    /** Give the user 3 seconds to switch to Minecraft before sending a test swipe. */
+    private void schedulePulse(final float dx, final float dy, final String label) {
+        if (!GyroAimService.isConnected()) {
+            Toast.makeText(this, "Сначала включи Gyro Aim в Спец. возможностях", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!GyroAimService.isEnabled()) {
+            GyroAimService.setEnabled(true);
+            OverlayService.refreshUi();
+        }
+        final long token = ++pulseToken;
+        Toast.makeText(this, "Через 3 секунды свайп " + label + " — переключись в Minecraft", Toast.LENGTH_LONG).show();
+        handler.postDelayed(() -> {
+            if (token != pulseToken) return;
+            GyroAimService.enqueueSwipeForced(dx, dy);
+            Toast.makeText(this, "Импульс " + label + " отправлен. Если камера повернулась не в ту сторону — включи инверсию в настройках.", Toast.LENGTH_LONG).show();
+        }, 3000);
+    }
+
+    @Override
+    protected void onDestroy() {
+        pulseToken++;
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     private void renderStatic() {
@@ -60,7 +82,11 @@ public class DiagnosticsActivity extends Activity implements SensorEventListener
         s += "• Спец. возможности: " + (GyroAimService.isConnected() ? "✅ подключено" : "❌ не подключено") + "\n";
         s += "• Сервис оверлея: " + (OverlayService.isRunning() ? "✅ запущен" : "❌ остановлен") + "\n";
         s += "• Гиро: " + (GyroAimService.isEnabled() ? "✅ ВКЛ" : "⏸ пауза") + "\n";
-        s += "• Minecraft в фокусе: " + (GyroAimService.isMinecraftForeground() ? "✅ да" : "нет") + "\n";
+        s += "• Активное окно (пакет): " + (GyroAimService.getForegroundPackage().isEmpty()
+                ? "неизвестно" : GyroAimService.getForegroundPackage()) + "\n";
+        s += "• Целевая игра: " + (GyroAimService.getTargetPackage().isEmpty()
+                ? "любая (авто)" : GyroAimService.getTargetPackage()) + "\n";
+        s += "• Игра в фокусе: " + (GyroAimService.isMinecraftForeground() ? "✅ да" : "нет") + "\n";
         s += "• Сохранённое смещение: " + String.format("%.4f / %.4f / %.4f",
                 p.getFloat("bias_x", 0f), p.getFloat("bias_y", 0f), p.getFloat("bias_z", 0f)) + "\n";
         s += "• Чувствительность: " + String.format("%.1fx (X %.1fx, Y %.1fx)",

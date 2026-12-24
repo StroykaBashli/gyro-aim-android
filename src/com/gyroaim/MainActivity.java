@@ -2,9 +2,15 @@ package com.gyroaim;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -149,7 +155,7 @@ public class MainActivity extends Activity {
 
         invertX.setChecked(prefs.getBoolean("invert_x", false));
         invertY.setChecked(prefs.getBoolean("invert_y", false));
-        onlyMc.setChecked(prefs.getBoolean("only_mc", true));
+        onlyMc.setChecked(prefs.getBoolean("only_mc", false));
         autoMc.setChecked(prefs.getBoolean("auto_mc", false));
 
         sensSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
@@ -243,6 +249,8 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Gyro Aim остановлен", Toast.LENGTH_SHORT).show();
         });
 
+        findViewById(R.id.btnPickGame).setOnClickListener(v -> showGamePicker());
+
         findViewById(R.id.btnDiag).setOnClickListener(v -> {
             startActivity(new Intent(this, DiagnosticsActivity.class));
         });
@@ -252,9 +260,15 @@ public class MainActivity extends Activity {
         findViewById(R.id.btnPresetPrecise).setOnClickListener(v -> applyPreset(0.6f, 0.7f, 0.7f, 0.10f, 0.80f));
 
         findViewById(R.id.btnOpenMc).setOnClickListener(v -> {
-            Intent launch = getPackageManager().getLaunchIntentForPackage("com.mojang.minecraftpe");
+            String pkg = getSharedPreferences("gyroaim", MODE_PRIVATE).getString("target_package", "");
+            if (pkg == null || pkg.isEmpty()) pkg = guessGamePackage();
+            Intent launch = pkg != null ? getPackageManager().getLaunchIntentForPackage(pkg) : null;
+            if (launch == null) launch = getPackageManager().getLaunchIntentForPackage(TargetMatcher.OFFICIAL_PACKAGE);
             if (launch != null) startActivity(launch);
-            else Toast.makeText(this, "Minecraft не найден. Установи Minecraft Bedrock.", Toast.LENGTH_LONG).show();
+            else {
+                Toast.makeText(this, "Игра не найдена автоматически. Нажми «Выбрать игру» и укажи пакет вручную.", Toast.LENGTH_LONG).show();
+                showGamePicker();
+            }
         });
     }
 
@@ -262,6 +276,62 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateStatus();
+    }
+
+    private String guessGamePackage() {
+        PackageManager pm = getPackageManager();
+        List<ApplicationInfo> apps = pm.getInstalledApplications(0);
+        for (ApplicationInfo app : apps) {
+            if ((app.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+            if (TargetMatcher.isGamePackage(app.packageName, "")) return app.packageName;
+        }
+        return null;
+    }
+
+    /** Let the user choose the exact Minecraft package (official, modded or pirate build). */
+    private void showGamePicker() {
+        PackageManager pm = getPackageManager();
+        List<ApplicationInfo> apps = pm.getInstalledApplications(0);
+        List<String> names = new ArrayList<>();
+        List<String>pkgs = new ArrayList<>();
+        List<String> candidates = new ArrayList<>();
+        List<String> candidateNames = new ArrayList<>();
+
+        names.add("Любое приложение (авто, рекомендуется)");
+        pkgs.add("");
+        for (ApplicationInfo app : apps) {
+            if ((app.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+            String label = app.loadLabel(pm).toString();
+            String entry = label + "  (" + app.packageName + ")";
+            if (TargetMatcher.isGamePackage(app.packageName, "")) {
+                candidateNames.add("★ " + entry);
+                candidates.add(app.packageName);
+            } else {
+                names.add(entry);
+                pkgs.add(app.packageName);
+            }
+        }
+        // Put detected Minecraft-like packages right after "Any app"
+        names.addAll(0, candidateNames);
+        pkgs.addAll(0, candidates);
+
+        final String[] items = names.toArray(new String[0]);
+        final String[] values = pkgs.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle("Выбери игру для гироскопа")
+                .setMessage("Если игра не в списке — оставь «Любое приложение»: тогда гиро работает в любой игре, включая неофициальные сборки.")
+                .setItems(items, (dialog, which) -> {
+                    String chosen = values[which];
+                    SharedPreferences.Editor e = getSharedPreferences("gyroaim", MODE_PRIVATE).edit();
+                    e.putString("target_package", chosen);
+                    if (!chosen.isEmpty()) e.putBoolean("only_mc", true);
+                    e.apply();
+                    OverlayService.refreshUi();
+                    updateStatus();
+                    Toast.makeText(this, chosen.isEmpty() ? "Режим: любое приложение" : "Выбрано: " + chosen, Toast.LENGTH_LONG).show();
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
     }
 
     private void applyPreset(float main, float x, float y, float dz, float sm) {
@@ -286,7 +356,13 @@ public class MainActivity extends Activity {
         s += "• Спец. возможности: " + (acc ? "✅ ВКЛ" : "❌ ВЫКЛ (нужно включить)") + "\n";
         s += "• Поверх других окон: " + (overlay ? "✅ ДА" : "❌ НЕТ") + "\n";
         s += "• Сервис: " + (running ? "✅ запущен" : "⏹ остановлен") + "\n";
-        s += "• Minecraft в фокусе: " + (GyroAimService.isMinecraftForeground() ? "да" : "нет") + "\n";
+        SharedPreferences prefs = getSharedPreferences("gyroaim", MODE_PRIVATE);
+        String target = prefs.getString("target_package", "");
+        s += "• Активное окно: " + (GyroAimService.getForegroundPackage().isEmpty()
+                ? "неизвестно" : GyroAimService.getForegroundPackage()) + "\n";
+        s += "• Игра в фокусе: " + (GyroAimService.isMinecraftForeground() ? "✅ да" : "нет") + "\n";
+        s += "• Выбранная игра: " + (target == null || target.isEmpty()
+                ? "любая (авто)" : target) + "\n";
         s += "• Гиро: " + (enabled ? "✅ АКТИВЕН" : "⏸ пауза");
         statusText.setText(s);
     }

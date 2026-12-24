@@ -73,7 +73,8 @@ public class OverlayService extends Service implements SensorEventListener {
     private float deadzone = 0.08f;
     private boolean invertX = false;
     private boolean invertY = false;
-    private boolean onlyInMinecraft = true;
+    private boolean onlyInMinecraft = false;
+    private String targetPackage = "";
     private boolean autoEnableInMinecraft = false;
     private float swipeAreaX = 0.68f;
     private float swipeAreaY = 0.48f;
@@ -204,7 +205,8 @@ public class OverlayService extends Service implements SensorEventListener {
         deadzone = prefs.getFloat("deadzone", 0.08f);
         invertX = prefs.getBoolean("invert_x", false);
         invertY = prefs.getBoolean("invert_y", false);
-        onlyInMinecraft = prefs.getBoolean("only_mc", true);
+        onlyInMinecraft = prefs.getBoolean("only_mc", false);
+        targetPackage = prefs.getString("target_package", "");
         autoEnableInMinecraft = prefs.getBoolean("auto_mc", false);
         swipeAreaX = prefs.getFloat("area_x", 0.68f);
         swipeAreaY = prefs.getFloat("area_y", 0.48f);
@@ -217,7 +219,8 @@ public class OverlayService extends Service implements SensorEventListener {
         gainBoost = prefs.getFloat("gain_boost", 1.60f);
         durationScale = prefs.getFloat("gesture_duration", 1.0f);
         shortSteps = prefs.getBoolean("short_steps", false);
-        GyroAimService.applySettings(onlyInMinecraft, autoEnableInMinecraft, swipeAreaX, swipeAreaY, durationScale, shortSteps);
+        GyroAimService.applySettings(onlyInMinecraft, autoEnableInMinecraft, swipeAreaX, swipeAreaY,
+                durationScale, shortSteps, targetPackage);
     }
 
     private void createBubble() {

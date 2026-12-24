@@ -1,6 +1,7 @@
 import com.gyroaim.GyroMath;
 import com.gyroaim.GyroCalibration;
 import com.gyroaim.GyroFusion;
+import com.gyroaim.TargetMatcher;
 
 public class GyroMathTest {
     static int passed = 0;
@@ -165,6 +166,22 @@ public class GyroMathTest {
         float[] slowSwipe = GyroMath.ratesToSwipe((float) Math.toRadians(60), 0f,
                 GyroMath.sanitizeDt(50_000_000L), 1f, 14f, false, false);
         eq(slowSwipe[0], 42f, 0.5f, "slow 50ms frame preserves rotation");
+
+        // TargetMatcher: official, pirate/repackaged, PojavLauncher
+        ok(TargetMatcher.isGamePackage("com.mojang.minecraftpe", ""), "official package matches");
+        ok(TargetMatcher.isGamePackage("com.mojang.minecraftpe.mod", ""), "repackaged official matches");
+        ok(TargetMatcher.isGamePackage("ru.mc.piratecraft", ""), "pirate craft package matches");
+        ok(TargetMatcher.isGamePackage("net.kdt.pojavlaunch", ""), "pojavlauncher matches");
+        ok(TargetMatcher.isGamePackage("com.example.bedrockmod", ""), "bedrock mod matches");
+        ok(!TargetMatcher.isGamePackage("com.android.settings", ""), "settings not matched");
+        ok(!TargetMatcher.isGamePackage("com.mojang.minecraftpe", "net.kdt.pojavlaunch"),
+                "explicit target overrides heuristic");
+        ok(TargetMatcher.shouldDispatch(false, "com.android.settings", "com.mojang.minecraftpe"),
+                "unrestricted mode dispatches anywhere");
+        ok(!TargetMatcher.shouldDispatch(true, "com.android.settings", ""),
+                "restricted mode blocks unrelated app");
+        ok(TargetMatcher.shouldDispatch(true, "com.mojang.minecraftpe", ""),
+                "restricted mode allows MC");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

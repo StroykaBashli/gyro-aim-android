@@ -37,7 +37,23 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Тестовый импульс (в Minecraft)" />
+            android:text="Тест: свайп вправо (через 3 сек, в MC)" />
+
+        <Button
+            android:id="@+id/btnTestPulseUp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Тест: свайп вверх (через 3 сек, в MC)" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Тесты нужны, чтобы проверить направление и зону свайпа в твоей версии Minecraft. Если камера поворачивается не в ту сторону — включи инверсию X/Y в главном меню."
+            android:textColor="#AAB7C4"
+            android:textSize="13sp"
+            android:lineSpacingExtra="3dp"
+            android:paddingTop="8dp" />
         <Button
             android:id="@+id/btnBack"
             android:layout_width="match_parent"

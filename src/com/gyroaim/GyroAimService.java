@@ -26,7 +26,8 @@ public class GyroAimService extends AccessibilityService {
     private static final java.util.ArrayDeque<String> gestureLog = new java.util.ArrayDeque<>();
 
     // Settings controlled by preferences / notification actions
-    private static boolean onlyInMinecraft = true;
+    private static boolean onlyInMinecraft = false; // false by default: works with any Minecraft build
+    private static String targetPackage = "";
     private static boolean autoEnableInMinecraft = false;
     private static float swipeAreaX = 0.68f;
     private static float swipeAreaY = 0.48f;
@@ -49,8 +50,9 @@ public class GyroAimService extends AccessibilityService {
     public static void toggle() { setEnabled(!enabled); }
 
     public static void applySettings(boolean onlyMc, boolean autoMc, float areaX, float areaY,
-                                     float durScale, boolean shortStepMode) {
+                                     float durScale, boolean shortStepMode, String targetPkg) {
         onlyInMinecraft = onlyMc;
+        targetPackage = targetPkg == null ? "" : targetPkg.trim();
         autoEnableInMinecraft = autoMc;
         swipeAreaX = GyroMath.clamp(areaX, 0.15f, 0.9f);
         swipeAreaY = GyroMath.clamp(areaY, 0.15f, 0.85f);
@@ -79,7 +81,7 @@ public class GyroAimService extends AccessibilityService {
                     if (root != null) {
                         CharSequence pkg = root.getPackageName();
                         if (pkg != null) {
-                            lastForegroundIsMinecraft = MINECRAFT_PACKAGE.equals(pkg.toString());
+                            setForegroundPackage(pkg.toString());
                             return;
                         }
                     }
@@ -93,40 +95,48 @@ public class GyroAimService extends AccessibilityService {
         if (event == null) return;
         int type = event.getEventType();
         if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-            // Some Minecraft screens only emit content-change events after the initial
+            // Some game screens only emit content-change events after the initial
             // window-state event; keep the foreground flag accurate without flapping.
             CharSequence pkg = event.getPackageName();
-            if (pkg != null && MINECRAFT_PACKAGE.equals(pkg.toString())) {
-                lastForegroundIsMinecraft = true;
-                if (autoEnableInMinecraft && !enabled) {
-                    setEnabled(true);
-                    if (OverlayService.isRunning()) OverlayService.refreshUi();
-                }
+            if (pkg != null && TargetMatcher.isGamePackage(pkg.toString(), targetPackage)) {
+                setForegroundPackage(pkg.toString());
             }
             return;
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             CharSequence pkg = event.getPackageName();
-            String packageName = pkg != null ? pkg.toString() : "";
-            lastForegroundIsMinecraft = MINECRAFT_PACKAGE.equals(packageName);
-            if (lastForegroundIsMinecraft) {
-                if (autoEnableInMinecraft && !enabled) {
-                    setEnabled(true);
-                    if (OverlayService.isRunning()) OverlayService.refreshUi();
-                }
-            } else if (enabled) {
-                // Pause while leaving Minecraft: do not swallow gestures in other apps.
-                // Do not permanently disable: user may switch back.
-                synchronized (GyroAimService.class) {
-                    pendingDx = 0f;
-                    pendingDy = 0f;
-                }
+            setForegroundPackage(pkg != null ? pkg.toString() : "");
+        }
+    }
+
+    private static void setForegroundPackage(String packageName) {
+        lastForegroundPackage = packageName;
+        lastForegroundIsMinecraft = TargetMatcher.isGamePackage(packageName, targetPackage);
+        if (lastForegroundIsMinecraft) {
+            if (autoEnableInMinecraft && !enabled) {
+                setEnabled(true);
+                if (OverlayService.isRunning()) OverlayService.refreshUi();
+            }
+        } else if (enabled && onlyInMinecraft) {
+            // Pause while leaving the game: do not swallow gestures in other apps.
+            // Do not permanently disable: user may switch back.
+            synchronized (GyroAimService.class) {
+                pendingDx = 0f;
+                pendingDy = 0f;
             }
         }
     }
 
     public static boolean isMinecraftForeground() {
         return lastForegroundIsMinecraft;
+    }
+
+    public static String getForegroundPackage() {
+        return lastForegroundPackage;
+    }
+
+    public static String getTargetPackage() {
+        return targetPackage;
     }
 
     public static String getStats() {
@@ -154,6 +164,7 @@ public class GyroAimService extends AccessibilityService {
     }
 
     private static volatile boolean lastForegroundIsMinecraft = false;
+    private static volatile String lastForegroundPackage = "";
 
     @Override
     public void onInterrupt() {
@@ -169,7 +180,17 @@ public class GyroAimService extends AccessibilityService {
 
     public static synchronized void enqueueSwipe(float dx, float dy) {
         if (instance == null || !enabled) return;
-        if (onlyInMinecraft && !lastForegroundIsMinecraft) return;
+        if (!TargetMatcher.shouldDispatch(onlyInMinecraft, lastForegroundPackage, targetPackage)) return;
+        addPending(dx, dy);
+    }
+
+    /** Diagnostic pulse: ignores the foreground package check (caller chooses timing). */
+    public static synchronized void enqueueSwipeForced(float dx, float dy) {
+        if (instance == null || !enabled) return;
+        addPending(dx, dy);
+    }
+
+    private static void addPending(float dx, float dy) {
         pendingDx += dx;
         pendingDy += dy;
         pendingDx = GyroMath.clamp(pendingDx, -220f, 220f);
