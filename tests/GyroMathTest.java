@@ -297,6 +297,13 @@ public class GyroMathTest {
         eq(pitchOnly[1], -8f, 0.001f, "selectAxes pitch keeps Y");
         eq(GyroMath.nonlinearGain(0f, 0.7f, 1.5f, 30f), 0.7f, 0.001f, "nonlinearGain at rest");
         ok(GyroMath.nonlinearGain(120f, 0.7f, 1.5f, 30f) > 1.4f, "nonlinearGain fast turn boosted");
+
+        eq(GyroMath.cancelDurationBoost(0), 1f, 0.001f, "cancel boost zero");
+        eq(GyroMath.cancelDurationBoost(1), 1.25f, 0.001f, "cancel boost one");
+        eq(GyroMath.cancelDurationBoost(2), 1.5f, 0.001f, "cancel boost two");
+        eq(GyroMath.cancelDurationBoost(3), 1.75f, 0.001f, "cancel boost three");
+        eq(GyroMath.cancelDurationBoost(20), 1.75f, 0.001f, "cancel boost capped");
+        eq(GyroMath.cancelDurationBoost(-5), 1f, 0.001f, "cancel boost negative");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

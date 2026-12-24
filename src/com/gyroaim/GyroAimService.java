@@ -25,6 +25,7 @@ public class GyroAimService extends AccessibilityService {
     private static long cancelledCount = 0L;
     private static int cancelStreak = 0;
     private static long cancelStreakStartMs = 0L;
+    private static float gestureDurationBoost = 1f;
     private static final java.util.ArrayDeque<String> gestureLog = new java.util.ArrayDeque<>();
 
     // Settings controlled by preferences / notification actions
@@ -56,6 +57,7 @@ public class GyroAimService extends AccessibilityService {
     public static synchronized void resetGestureState() {
         gestureBusy = false;
         cancelStreak = 0;
+        gestureDurationBoost = 1f;
         synchronized (GyroAimService.class) {
             pendingDx = 0f;
             pendingDy = 0f;
@@ -173,10 +175,10 @@ public class GyroAimService extends AccessibilityService {
             log = sb.toString();
         }
         return String.format("Жестов отправлено: %d (окончено %d, отменено %d)\n" +
-                        "Отброшено (занят): %d\nСбросов watchdog: %d\nПоследний жест: %d мс назад\n\n" +
+                        "Отброшено (занят): %d\nСбросов watchdog: %d\nЗамедление жеста: %.2fx\nПоследний жест: %d мс назад\n\n" +
                         "Последние жесты:\n%s",
                 dispatchedCount, completedCount, cancelledCount,
-                droppedBusyCount, watchdogResetCount,
+                droppedBusyCount, watchdogResetCount, gestureDurationBoost,
                 lastGestureMs == 0 ? -1 : (System.currentTimeMillis() - lastGestureMs),
                 log.isEmpty() ? "пока нет" : log.trim());
     }
@@ -281,8 +283,9 @@ public class GyroAimService extends AccessibilityService {
             path.lineTo(endX, endY);
         }
 
-        long duration = Math.round((12 + (mag > 40 ? 4 : 0) + (mag > 100 ? 8 : 0)) * durationScale);
-        duration = Math.max(8, Math.min(120, duration));
+        long duration = Math.round((12 + (mag > 40 ? 4 : 0) + (mag > 100 ? 8 : 0))
+                * durationScale * gestureDurationBoost);
+        duration = Math.max(12, Math.min(160, duration));
 
         GestureDescription.StrokeDescription stroke =
                 new GestureDescription.StrokeDescription(path, 0, duration, false);
@@ -306,6 +309,7 @@ public class GyroAimService extends AccessibilityService {
                     synchronized (GyroAimService.class) {
                         completedCount++;
                         cancelStreak = 0;
+                        gestureDurationBoost = Math.max(1f, gestureDurationBoost - 0.15f);
                         gestureBusy = false;
                     }
                     flushSwipe();
@@ -323,6 +327,7 @@ public class GyroAimService extends AccessibilityService {
                             cancelStreakStartMs = t;
                         }
                         cancelStreak++;
+                        gestureDurationBoost = GyroMath.cancelDurationBoost(cancelStreak);
                         shift = cancelStreak >= 3;
                         next = shift ? SwipeZones.nextZone(swipeAreaX, swipeAreaY) : null;
                         if (shift) {

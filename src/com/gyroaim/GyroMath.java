@@ -197,6 +197,16 @@ public final class GyroMath {
     }
 
     /**
+     * Duration multiplier applied after cancelled gestures: some Minecraft builds
+     * ignore ultra-fast (<16 ms) touch drags. Slowing the stroke slightly on
+     * repeated cancellations makes camera motion register reliably.
+     */
+    public static float cancelDurationBoost(int cancelStreak) {
+        if (cancelStreak <= 0) return 1f;
+        return clamp(1f + 0.25f * cancelStreak, 1f, 1.75f);
+    }
+
+    /**
      * Compute delta angle handling wrap-around at +/-180 degrees.
      */
     public static float angleDelta(float current, float previous) {
