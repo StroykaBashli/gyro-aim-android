@@ -19,6 +19,8 @@ javac -source 1.8 -target 1.8 -d "$ROOT/.test-classes" \
   "$PROJ/src/com/gyroaim/SwipeZones.java" \
   "$ROOT/tests/GyroMathTest.java"
 java -cp "$ROOT/.test-classes" GyroMathTest
+javac -source 1.8 -target 1.8 -cp "$ROOT/.test-classes" -d "$ROOT/.test-classes" "$ROOT/tests/PipelineSimulationTest.java"
+java -cp "$ROOT/.test-classes" PipelineSimulationTest
 
 rm -rf "$BUILD/gen" "$BUILD/obj" "$BUILD/apk"
 mkdir -p "$BUILD/gen" "$BUILD/obj" "$BUILD/apk"

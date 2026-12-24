@@ -147,6 +147,11 @@ public class OverlayService extends Service implements SensorEventListener {
         }
     }
 
+    public static boolean isCalibrating() {
+        OverlayService svc = instance;
+        return svc != null && (svc.calibrating || svc.autoCalibrating);
+    }
+
     /** Start manual bias calibration from the notification or another component. */
     public static void requestCalibration() {
         OverlayService svc = instance;

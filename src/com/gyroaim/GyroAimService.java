@@ -124,7 +124,7 @@ public class GyroAimService extends AccessibilityService {
         lastForegroundIsMinecraft = TargetMatcher.isGamePackage(packageName, targetPackage, candidatePackages);
         if (lastForegroundIsMinecraft) {
             OverlayService.notifyGameEntered();
-            if (autoEnableInMinecraft && !enabled) {
+            if (autoEnableInMinecraft && !enabled && !OverlayService.isCalibrating()) {
                 setEnabled(true);
                 if (OverlayService.isRunning()) OverlayService.refreshUi();
             }
