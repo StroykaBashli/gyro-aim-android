@@ -36,6 +36,9 @@ public class MainActivity extends Activity {
     private TextView areaYLabel;
     private CheckBox invertX;
     private CheckBox invertY;
+    private SeekBar durationSeek;
+    private TextView durationLabel;
+    private CheckBox shortSteps;
     private CheckBox nonlinear;
     private SeekBar boostSeek;
     private TextView boostLabel;
@@ -64,6 +67,9 @@ public class MainActivity extends Activity {
         areaYSeek = findViewById(R.id.areaYSeek);
         areaXLabel = findViewById(R.id.areaXLabel);
         areaYLabel = findViewById(R.id.areaYLabel);
+        durationSeek = findViewById(R.id.durationSeek);
+        durationLabel = findViewById(R.id.durationLabel);
+        shortSteps = findViewById(R.id.shortSteps);
         nonlinear = findViewById(R.id.nonlinear);
         boostSeek = findViewById(R.id.boostSeek);
         boostLabel = findViewById(R.id.boostLabel);
@@ -113,6 +119,19 @@ public class MainActivity extends Activity {
                 prefs.edit().putFloat("area_y", v).apply();
             }
         });
+
+        float dur = prefs.getFloat("gesture_duration", 1.0f);
+        durationSeek.setProgress(Math.max(0, Math.min(20, Math.round((dur - 0.5f) / 0.1f))));
+        durationLabel.setText(String.format("Длительность: %.1fx", dur));
+        durationSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean u) {
+                float v = 0.5f + p * 0.1f;
+                durationLabel.setText(String.format("Длительность: %.1fx", v));
+                prefs.edit().putFloat("gesture_duration", v).apply();
+            }
+        });
+        shortSteps.setChecked(prefs.getBoolean("short_steps", false));
+        shortSteps.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("short_steps", c).apply());
 
         float boost = prefs.getFloat("gain_boost", 1.60f);
         nonlinear.setChecked(prefs.getBoolean("nonlinear", true));

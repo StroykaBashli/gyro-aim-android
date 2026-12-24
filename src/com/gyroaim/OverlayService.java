@@ -82,6 +82,8 @@ public class OverlayService extends Service implements SensorEventListener {
     private float gainPrecision = 0.70f;
     private float gainBoost = 1.60f;
     private float gainKnee = 60f;
+    private float durationScale = 1.0f;
+    private boolean shortSteps = false;
     private long lastSensorEventMs = 0;
 
     private boolean screenReceiverRegistered = false;
@@ -212,7 +214,9 @@ public class OverlayService extends Service implements SensorEventListener {
         nonlinearEnabled = prefs.getBoolean("nonlinear", true);
         gainPrecision = prefs.getFloat("gain_precision", 0.70f);
         gainBoost = prefs.getFloat("gain_boost", 1.60f);
-        GyroAimService.applySettings(onlyInMinecraft, autoEnableInMinecraft, swipeAreaX, swipeAreaY);
+        durationScale = prefs.getFloat("gesture_duration", 1.0f);
+        shortSteps = prefs.getBoolean("short_steps", false);
+        GyroAimService.applySettings(onlyInMinecraft, autoEnableInMinecraft, swipeAreaX, swipeAreaY, durationScale, shortSteps);
     }
 
     private void createBubble() {

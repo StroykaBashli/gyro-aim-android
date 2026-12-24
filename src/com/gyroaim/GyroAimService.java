@@ -27,6 +27,8 @@ public class GyroAimService extends AccessibilityService {
     private static boolean autoEnableInMinecraft = false;
     private static float swipeAreaX = 0.68f;
     private static float swipeAreaY = 0.48f;
+    private static float durationScale = 1.0f;
+    private static boolean shortSteps = false;
 
     public static boolean isConnected() { return instance != null; }
     public static boolean isEnabled() { return enabled; }
@@ -43,11 +45,14 @@ public class GyroAimService extends AccessibilityService {
 
     public static void toggle() { setEnabled(!enabled); }
 
-    public static void applySettings(boolean onlyMc, boolean autoMc, float areaX, float areaY) {
+    public static void applySettings(boolean onlyMc, boolean autoMc, float areaX, float areaY,
+                                     float durScale, boolean shortStepMode) {
         onlyInMinecraft = onlyMc;
         autoEnableInMinecraft = autoMc;
         swipeAreaX = GyroMath.clamp(areaX, 0.15f, 0.9f);
         swipeAreaY = GyroMath.clamp(areaY, 0.15f, 0.85f);
+        durationScale = GyroMath.clamp(durScale, 0.5f, 2.5f);
+        shortSteps = shortStepMode;
     }
 
     @Override
@@ -169,7 +174,7 @@ public class GyroAimService extends AccessibilityService {
         float startX = screenW * swipeAreaX;
         float startY = screenH * swipeAreaY;
 
-        float maxMove = Math.min(screenW, screenH) * 0.18f;
+        float maxMove = Math.min(screenW, screenH) * (shortSteps ? 0.09f : 0.18f);
         float ndx = GyroMath.clamp(dx, -maxMove, maxMove);
         float ndy = GyroMath.clamp(dy, -maxMove, maxMove);
 
@@ -202,9 +207,8 @@ public class GyroAimService extends AccessibilityService {
             path.lineTo(endX, endY);
         }
 
-        long duration = 12;
-        if (mag > 40) duration = 16;
-        if (mag > 100) duration = 24;
+        long duration = Math.round((12 + (mag > 40 ? 4 : 0) + (mag > 100 ? 8 : 0)) * durationScale);
+        duration = Math.max(8, Math.min(120, duration));
 
         GestureDescription.StrokeDescription stroke =
                 new GestureDescription.StrokeDescription(path, 0, duration, false);
