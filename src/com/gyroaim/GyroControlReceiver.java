@@ -12,7 +12,6 @@ public class GyroControlReceiver extends BroadcastReceiver {
     public static final String ACTION_STOP = "com.gyroaim.ACTION_STOP";
     public static final String ACTION_FLIP_X = "com.gyroaim.ACTION_FLIP_X";
     public static final String ACTION_FLIP_Y = "com.gyroaim.ACTION_FLIP_Y";
-    public static final String ACTION_CALIB = "com.gyroaim.ACTION_CALIB";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -48,12 +47,6 @@ public class GyroControlReceiver extends BroadcastReceiver {
             OverlayService.refreshUi();
             Toast.makeText(context, v ? "Вертикаль: инвертирована ⇅" : "Вертикаль: обычная ⇅",
                     Toast.LENGTH_SHORT).show();
-        } else if (ACTION_CALIB.equals(action)) {
-            if (OverlayService.isRunning()) {
-                OverlayService.requestCalibration();
-            } else {
-                Toast.makeText(context, "Сначала запусти плавающую кнопку", Toast.LENGTH_SHORT).show();
-            }
         }
     }
 }

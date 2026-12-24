@@ -43,6 +43,22 @@ for path in glob.glob(SRC + "/*.java"):
         if used not in ids:
             errors.append("Missing layout id R.id.%s (used in %s)" % (used, path.split("/")[-1]))
 
+ov = open(SRC + "/OverlayService.java").read()
+for forbidden, why in [
+    ("startAutoCalibration", "auto-calibration must never run on launch/in game"),
+    ("collectAutoCalibration", "auto-calibration must never run on launch/in game"),
+    ("updateSlowDrift", "automatic drift calibration must never run in game"),
+]:
+    if forbidden in ov:
+        errors.append("Forbidden calibration code: %s (%s)" % (forbidden, why))
+for path in glob.glob(SRC + "/*.java"):
+    if path.endswith("DiagnosticsActivity.java"):
+        continue
+    if path.endswith("OverlayService.java"):
+        continue
+    if "requestCalibration" in open(path).read():
+        errors.append("Calibration entry outside Diagnostics: " + path.split("/")[-1])
+
 if errors:
     print("INVARIANT FAILURES:")
     for e in errors:

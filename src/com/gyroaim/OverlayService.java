@@ -49,7 +49,6 @@ public class OverlayService extends Service implements SensorEventListener {
     private float smoothDx = 0f;
     private float smoothDy = 0f;
     private long lastDispatchMs = 0;
-    private long lastTapTime = 0;
 
     // rotation-vector fallback state
     private final float[] rotationMatrix = new float[9];
@@ -60,19 +59,11 @@ public class OverlayService extends Service implements SensorEventListener {
     private float lastPitchDeg = 0f;
     private boolean hasLastOrientation = false;
 
-    // bias calibration
+    // Manual bias calibration — only from Diagnostics, never in game / on launch
     private boolean calibrating = false;
     private final List<float[]> calibrationSamples = new ArrayList<>();
     private long calibrationStartMs = 0;
     private boolean calibrationRestoreEnabled = true;
-
-    // automatic stationary bias calibration at start / when enabling gyro
-    private boolean autoCalibrating = false;
-    private int autoCalibAttempts = 0;
-    private final List<float[]> autoCalibSamples = new ArrayList<>();
-    private long autoCalibStartMs = 0;
-    private final List<float[]> driftSamples = new ArrayList<>();
-    private long lastDriftUpdateMs = 0;
     private float lastYawRate = 0f;
     private float lastPitchRate = 0f;
 
@@ -139,30 +130,20 @@ public class OverlayService extends Service implements SensorEventListener {
         }
     }
 
-    /** Called when the player returns to the game: allow one more auto-calibration attempt. */
-    public static void notifyGameEntered() {
-        OverlayService svc = instance;
-        if (svc != null && !svc.autoCalibrating && !svc.calibrating) {
-            svc.autoCalibAttempts = 0;
-        }
-    }
-
     /** Reset bias both in memory and in storage (diagnostics button). */
     public static void resetBias() {
         OverlayService svc = instance;
         if (svc != null) {
             svc.bias = new float[3];
-            svc.driftSamples.clear();
-            svc.autoCalibAttempts = 0;
         }
     }
 
     public static boolean isCalibrating() {
         OverlayService svc = instance;
-        return svc != null && (svc.calibrating || svc.autoCalibrating);
+        return svc != null && svc.calibrating;
     }
 
-    /** Start manual bias calibration from the notification or another component. */
+    /** Start manual bias calibration (called only from Diagnostics, outside the game). */
     public static void requestCalibration() {
         OverlayService svc = instance;
         if (svc != null) svc.handler.post(() -> svc.startBiasCalibration());
@@ -243,7 +224,7 @@ public class OverlayService extends Service implements SensorEventListener {
             b = new Notification.Builder(this);
         }
         // Android shows at most 3 compact actions: keep the most important ones visible.
-        // Direction flips and calibration live in the "Управление" popup.
+        // Direction flips live in the "Управление" popup; calibration is only in Diagnostics.
         PendingIntent controlsPi = PendingIntent.getActivity(this, 3,
                 new Intent(this, GyroControlActivity.class), flags);
 
@@ -390,26 +371,13 @@ public class OverlayService extends Service implements SensorEventListener {
                                 Toast.makeText(OverlayService.this, "Gyro Aim выключен", Toast.LENGTH_SHORT).show();
                                 stopSelf();
                             } else {
-                                long now = System.currentTimeMillis();
-                                if (now - lastTapTime < 350) {
-                                    lastTapTime = 0;
-                                    startBiasCalibration();
-                                } else {
-                                    lastTapTime = now;
-                                    final long thisTap = now;
-                                    handler.postDelayed(() -> {
-                                        if (lastTapTime == thisTap) {
-                                            lastTapTime = 0;
-                                            GyroAimService.toggle();
-                                            loadSettings();
-                                            updateBubbleText();
-                                            updateNotification();
-                                            resetMotionState();
-                                            if (GyroAimService.isEnabled() && !GyroAimService.isConnected()) {
-                                                Toast.makeText(OverlayService.this, "Включи Gyro Aim в Спец. возможностях (иначе не будет поворота)", Toast.LENGTH_LONG).show();
-                                            }
-                                        }
-                                    }, 300);
+                                GyroAimService.toggle();
+                                loadSettings();
+                                updateBubbleText();
+                                updateNotification();
+                                resetMotionState();
+                                if (GyroAimService.isEnabled() && !GyroAimService.isConnected()) {
+                                    Toast.makeText(OverlayService.this, "Включи Gyro Aim в Спец. возможностях (иначе не будет поворота)", Toast.LENGTH_LONG).show();
                                 }
                             }
                         }
@@ -432,9 +400,6 @@ public class OverlayService extends Service implements SensorEventListener {
             Toast.makeText(this, "Калибровка смещения доступна только при наличии гироскопа", Toast.LENGTH_LONG).show();
             return;
         }
-        // Cancel any running auto-calibration so it cannot overwrite the fresh manual bias.
-        autoCalibrating = false;
-        autoCalibSamples.clear();
         calibrating = true;
         calibrationSamples.clear();
         calibrationStartMs = System.currentTimeMillis();
@@ -452,44 +417,6 @@ public class OverlayService extends Service implements SensorEventListener {
             }
         }, 180);
         handler.postDelayed(() -> finishBiasCalibration(), 1100);
-    }
-
-    private void startAutoCalibration() {
-        autoCalibrating = true;
-        autoCalibAttempts++;
-        autoCalibSamples.clear();
-        autoCalibStartMs = System.currentTimeMillis();
-        resetMotionState();
-        updateBubbleText();
-    }
-
-    private void collectAutoCalibration(SensorEvent event) {
-        if (event.sensor.getType() != Sensor.TYPE_GYROSCOPE) return;
-        long elapsed = System.currentTimeMillis() - autoCalibStartMs;
-        if (elapsed > 150 && GyroCalibration.isStationary(event.values, 0.12f)) {
-            autoCalibSamples.add(new float[]{event.values[0], event.values[1], event.values[2]});
-        }
-        if (autoCalibSamples.size() >= 25 || elapsed >= 900) {
-            finishAutoCalibration();
-        }
-    }
-
-    private void finishAutoCalibration() {
-        autoCalibrating = false;
-        float[][] samples = autoCalibSamples.toArray(new float[0][]);
-        if (GyroCalibration.isStableWindow(samples, 8, 0.30f)) {
-            float[] newBias = GyroCalibration.clampBias(
-                    GyroCalibration.computeBias(samples, 0.15f), 0.35f);
-            bias = newBias;
-            getSharedPreferences("gyroaim", MODE_PRIVATE).edit()
-                    .putFloat("bias_x", newBias[0])
-                    .putFloat("bias_y", newBias[1])
-                    .putFloat("bias_z", newBias[2])
-                    .apply();
-            logBias(newBias, samples.length);
-        }
-        resetMotionState();
-        updateBubbleText();
     }
 
     private void logBias(float[] b, int count) {
@@ -527,18 +454,16 @@ public class OverlayService extends Service implements SensorEventListener {
         String mode = usingRotationFallback ? " (совм.)" : "";
         if (calibrating) {
             bubble.setText("🌀 КАЛИБРОВКА\nвыборок: " + calibrationSamples.size() + " · не двигай");
-        } else if (autoCalibrating) {
-            bubble.setText("🌀 АВТО-КАЛИБР\nвыборок: " + autoCalibSamples.size());
         } else if (on && !connected) {
             bubble.setText("🌀 ГИРО: ВКЛ" + mode + "\n⚠ нет спец. возможностей");
         } else if (on) {
-            bubble.setText("🌀 ГИРО: ВКЛ" + mode + "\nтап-пауза | 2x-калибр | держ-закрыть");
+            bubble.setText("🌀 ГИРО: ВКЛ" + mode + "\nтап-пауза | держ-закрыть");
         } else {
-            bubble.setText("🌀 ГИРО: ВЫКЛ" + mode + "\nтап-вкл | 2x-калибр | держ-закрыть");
+            bubble.setText("🌀 ГИРО: ВЫКЛ" + mode + "\nтап-вкл | держ-закрыть");
         }
         GradientDrawable bg = (GradientDrawable) bubble.getBackground();
         if (bg != null) {
-            if (calibrating || autoCalibrating) bg.setColor(Color.parseColor("#CC6A1B9A"));
+            if (calibrating) bg.setColor(Color.parseColor("#CC6A1B9A"));
             else if (on && !connected) bg.setColor(Color.parseColor("#CCB26A00"));
             else if (on) bg.setColor(Color.parseColor("#D02E7D32"));
             else bg.setColor(Color.parseColor("#CC1565C0"));
@@ -580,7 +505,6 @@ public class OverlayService extends Service implements SensorEventListener {
         smoothDy = 0f;
         lastYawRate = 0f;
         lastPitchRate = 0f;
-        driftSamples.clear();
         hasLastOrientation = false;
         lastDisplayRotation = getDisplayRotation();
     }
@@ -612,7 +536,6 @@ public class OverlayService extends Service implements SensorEventListener {
         boolean sensorOnly = calibrating && GyroAimService.isConnected();
         if (!sensorOnly && (!GyroAimService.isEnabled() || !GyroAimService.isConnected())) {
             resetMotionState();
-            if (!GyroAimService.isEnabled()) autoCalibAttempts = 0;
             return;
         }
         if (sensorOnly) {
@@ -620,13 +543,6 @@ public class OverlayService extends Service implements SensorEventListener {
                     && System.currentTimeMillis() - calibrationStartMs > 150) {
                 calibrationSamples.add(new float[]{event.values[0], event.values[1], event.values[2]});
             }
-            return;
-        }
-        if (gyroSensor != null && !autoCalibrating && !calibrating && autoCalibAttempts < 3) {
-            startAutoCalibration();
-        }
-        if (autoCalibrating) {
-            collectAutoCalibration(event);
             return;
         }
         if (calibrating) return;
@@ -655,14 +571,6 @@ public class OverlayService extends Service implements SensorEventListener {
         lastTimestampNs = event.timestamp;
 
         float[] corrected = GyroCalibration.subtractBias(event.values, bias);
-        if (GyroCalibration.isStationary(corrected, 0.03f)) {
-            driftSamples.add(new float[]{event.values[0], event.values[1], event.values[2]});
-            if (driftSamples.size() >= 60 && System.currentTimeMillis() - lastDriftUpdateMs > 4000) {
-                updateSlowDrift();
-            }
-        } else {
-            driftSamples.clear();
-        }
         int displayRotation = getDisplayRotation();
         if (lastDisplayRotation != -1 && displayRotation != lastDisplayRotation) {
             // Screen rotated while playing: drop stale integration state.
@@ -713,29 +621,6 @@ public class OverlayService extends Service implements SensorEventListener {
         GyroAimService.enqueueSwipe(axes[0], axes[1]);
         smoothDx *= 0.35f;
         smoothDy *= 0.35f;
-    }
-
-    /** Slowly correct residual bias while the phone is completely still (thermal drift). */
-    private void updateSlowDrift() {
-        float[][] samples = driftSamples.toArray(new float[0][]);
-        driftSamples.clear();
-        lastDriftUpdateMs = System.currentTimeMillis();
-        if (samples.length < 60) return;
-        float[] measured = GyroCalibration.computeBias(samples, 0.08f);
-        float[] updated = GyroCalibration.clampBias(
-                GyroCalibration.trackBias(bias, measured, 0.10f), 0.35f);
-        float delta = Math.max(Math.abs(updated[0] - bias[0]),
-                Math.max(Math.abs(updated[1] - bias[1]), Math.abs(updated[2] - bias[2])));
-        if (delta > 0.0015f) {
-            bias = updated;
-            getSharedPreferences("gyroaim", MODE_PRIVATE).edit()
-                    .putFloat("bias_x", updated[0])
-                    .putFloat("bias_y", updated[1])
-                    .putFloat("bias_z", updated[2])
-                    .apply();
-            GyroAimService.logGesture(String.format("дрейф bias %.3f/%.3f/%.3f",
-                    updated[0], updated[1], updated[2]));
-        }
     }
 
     private void handleRotationVector(SensorEvent event) {

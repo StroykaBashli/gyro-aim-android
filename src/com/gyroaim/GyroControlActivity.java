@@ -7,7 +7,7 @@ import android.os.Bundle;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** Compact notification popup for in-game directionflip / calibration / pause. */
+/** Compact notification popup for in-game direction flip / pause (no calibration). */
 public class GyroControlActivity extends Activity {
 
     private SharedPreferences prefs;
@@ -33,15 +33,6 @@ public class GyroControlActivity extends Activity {
             render();
             Toast.makeText(this, val ? "Вертикаль инвертирована" : "Вертикаль обычная", Toast.LENGTH_SHORT).show();
         });
-        findViewById(R.id.btnCalibrate).setOnClickListener(v -> {
-            if (!OverlayService.isRunning()) {
-                Toast.makeText(this, "Сначала запусти плавающую кнопку", Toast.LENGTH_LONG).show();
-                return;
-            }
-            OverlayService.requestCalibration();
-            Toast.makeText(this, "Держи телефон неподвижно ~1 сек...", Toast.LENGTH_LONG).show();
-            finish();
-        });
         findViewById(R.id.btnToggle).setOnClickListener(v -> {
             GyroAimService.toggle();
             OverlayService.refreshUi();
@@ -54,7 +45,8 @@ public class GyroControlActivity extends Activity {
         ((TextView) findViewById(R.id.controlStatus)).setText(
                 "Гиро: " + (GyroAimService.isEnabled() ? "ВКЛ" : "пауза")
                         + "  ·  X " + (prefs.getBoolean("invert_x", false) ? "инв." : "обычн.")
-                        + "  ·  Y " + (prefs.getBoolean("invert_y", true) ? "инв." : "обычн."));
+                        + "  ·  Y " + (prefs.getBoolean("invert_y", true) ? "инв." : "обычн.")
+                        + "\nКалибровка — только в Диагностике, вне игры");
         ((TextView) findViewById(R.id.btnToggle)).setText(
                 GyroAimService.isEnabled() ? "Пауза" : "Включить гиро");
     }

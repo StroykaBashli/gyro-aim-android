@@ -37,6 +37,14 @@ public class DiagnosticsActivity extends Activity implements SensorEventListener
         gyro = sensorManager != null ? sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE) : null;
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
+        findViewById(R.id.btnCalibrate).setOnClickListener(v -> {
+            if (!OverlayService.isRunning()) {
+                Toast.makeText(this, "Сначала запусти плавающую кнопку", Toast.LENGTH_LONG).show();
+                return;
+            }
+            OverlayService.requestCalibration();
+            Toast.makeText(this, "Держи телефон неподвижно ~1 сек...", Toast.LENGTH_LONG).show();
+        });
         findViewById(R.id.btnResetBias).setOnClickListener(v -> {
             SharedPreferences.Editor e = getSharedPreferences("gyroaim", MODE_PRIVATE).edit();
             e.putFloat("bias_x", 0f).putFloat("bias_y", 0f).putFloat("bias_z", 0f);
@@ -165,7 +173,7 @@ public class DiagnosticsActivity extends Activity implements SensorEventListener
         String prefix = base.substring(0, idx + "Живые показания гироскопа (рад/с):\n".length());
         SharedPreferences p = getSharedPreferences("gyroaim", MODE_PRIVATE);
         float bx = p.getFloat("bias_x", 0f), by = p.getFloat("bias_y", 0f), bz = p.getFloat("bias_z", 0f);
-        String body = String.format("X: %+.4f  (пост %+.4f)\nY: %+.4f  (пост %+.4f)\nZ: %+.4f  (пост %+.4f)\n\nДержи телефон неподвижно и сделай двойной тап по плавающей кнопке для калибровки.",
+        String body = String.format("X: %+.4f  (пост %+.4f)\nY: %+.4f  (пост %+.4f)\nZ: %+.4f  (пост %+.4f)\n\nДля ручной калибровки нажми «Калибровать смещение» (вне игры).",
                 lastX, lastX - bx, lastY, lastY - by, lastZ, lastZ - bz);
         infoText.setText(prefix + body);
     }
