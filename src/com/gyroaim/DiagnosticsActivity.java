@@ -68,6 +68,7 @@ public class DiagnosticsActivity extends Activity implements SensorEventListener
         s += "• Мёртвая зона: " + String.format("%.2f", p.getFloat("deadzone", 0.08f)) + "\n";
         s += "• Сглаживание: " + String.format("%.2f", p.getFloat("smoothing", 0.55f)) + "\n";
         s += "• Ориентация экрана: " + rotationName() + "\n\n";
+        s += GyroAimService.getStats() + "\n\n";
         s += "Живые показания гироскопа (рад/с):\n";
         infoText.setText(s);
     }

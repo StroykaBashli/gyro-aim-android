@@ -142,6 +142,17 @@ public class GyroMathTest {
         float[] fb0 = GyroFusion.fallbackYawPitch(new float[]{0.3f, 0.7f, 0f}, 0);
         eq(fb0[0], 0.7f, 0.001f, "fallback rot0 yaw wy");
         eq(fb0[1], 0.3f, 0.001f, "fallback rot0 pitch wx");
+
+        // Nonlinear gain
+        float g0 = GyroMath.nonlinearGain(0f, 0.7f, 1.6f, 60f);
+        eq(g0, 0.7f, 0.001f, "nonlinear gain at zero rate = precision");
+        float gk = GyroMath.nonlinearGain(60f, 0.7f, 1.6f, 60f);
+        eq(gk, 0.7f + 0.9f*0.6321f, 0.01f, "nonlinear gain at knee");
+        float gHi = GyroMath.nonlinearGain(600f, 0.7f, 1.6f, 60f);
+        ok(gHi > 1.55f && gHi <= 1.601f, "nonlinear gain saturates at boost (" + gHi + ")");
+        ok(GyroMath.nonlinearGain(5f, 0.7f, 1.6f, 60f) < GyroMath.nonlinearGain(120f, 0.7f, 1.6f, 60f),
+                "nonlinear gain monotonic");
+        eq(GyroMath.nonlinearGain(30f, 0.7f, 1.6f, 0f), 1f, 0.001f, "nonlinear gain invalid knee -> 1");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

@@ -17,6 +17,10 @@ public class GyroAimService extends AccessibilityService {
     private static float pendingDx = 0f;
     private static float pendingDy = 0f;
     private static long lastGestureMs = 0L;
+    private static long gestureStartMs = 0L;
+    private static long dispatchedCount = 0L;
+    private static long droppedBusyCount = 0L;
+    private static long watchdogResetCount = 0L;
 
     // Settings controlled by preferences / notification actions
     private static boolean onlyInMinecraft = true;
@@ -80,6 +84,12 @@ public class GyroAimService extends AccessibilityService {
         return lastForegroundIsMinecraft;
     }
 
+    public static String getStats() {
+        return String.format("Жестов отправлено: %d\nОтброшено (занят): %d\nСбросов watchdog: %d\nПоследний жест: %d мс назад",
+                dispatchedCount, droppedBusyCount, watchdogResetCount,
+                lastGestureMs == 0 ? -1 : (System.currentTimeMillis() - lastGestureMs));
+    }
+
     private static volatile boolean lastForegroundIsMinecraft = false;
 
     @Override
@@ -108,13 +118,21 @@ public class GyroAimService extends AccessibilityService {
         final GyroAimService svc = instance;
         if (svc == null || !enabled) return;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
-        if (gestureBusy) return;
+        long now = System.currentTimeMillis();
+        // Watchdog: if Android never called our gesture callback, do not get stuck forever
+        if (gestureBusy && now - gestureStartMs > 600) {
+            gestureBusy = false;
+            watchdogResetCount++;
+        }
+        if (gestureBusy) {
+            droppedBusyCount++;
+            return;
+        }
 
         float dx = pendingDx;
         float dy = pendingDy;
         if (Math.abs(dx) < 1.0f && Math.abs(dy) < 1.0f) return;
 
-        long now = System.currentTimeMillis();
         if (now - lastGestureMs < 8) return;
 
         pendingDx = 0f;
@@ -171,7 +189,9 @@ public class GyroAimService extends AccessibilityService {
         GestureDescription gesture = builder.build();
 
         gestureBusy = true;
+        gestureStartMs = now;
         lastGestureMs = now;
+        dispatchedCount++;
         try {
             svc.dispatchGesture(gesture, new GestureResultCallback() {
                 @Override

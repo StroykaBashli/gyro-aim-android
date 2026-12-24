@@ -21,7 +21,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Камера в Minecraft от наклона самого телефона  •  v1.4"
+            android:text="Камера в Minecraft от наклона самого телефона  •  v1.5"
             android:textColor="#9CC9FF"
             android:textSize="14sp"
             android:paddingTop="4dp"
@@ -205,6 +205,29 @@
             android:layout_height="wrap_content"
             android:text="Инвертировать вертикаль (вверх/вниз)"
             android:textColor="#FFFFFF" />
+
+        <CheckBox
+            android:id="@+id/nonlinear"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Точно на малых наклонах / быстро на больших"
+            android:textColor="#FFFFFF"
+            android:paddingTop="14dp" />
+
+        <SeekBar
+            android:id="@+id/boostSeek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="20"
+            android:progress="12" />
+
+        <TextView
+            android:id="@+id/boostLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1.6x на быстрых поворотах"
+            android:textColor="#D7E7F7"
+            android:textSize="14sp" />
 
         <TextView
             android:layout_width="match_parent"

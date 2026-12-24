@@ -36,6 +36,9 @@ public class MainActivity extends Activity {
     private TextView areaYLabel;
     private CheckBox invertX;
     private CheckBox invertY;
+    private CheckBox nonlinear;
+    private SeekBar boostSeek;
+    private TextView boostLabel;
     private CheckBox onlyMc;
     private CheckBox autoMc;
 
@@ -61,6 +64,9 @@ public class MainActivity extends Activity {
         areaYSeek = findViewById(R.id.areaYSeek);
         areaXLabel = findViewById(R.id.areaXLabel);
         areaYLabel = findViewById(R.id.areaYLabel);
+        nonlinear = findViewById(R.id.nonlinear);
+        boostSeek = findViewById(R.id.boostSeek);
+        boostLabel = findViewById(R.id.boostLabel);
         onlyMc = findViewById(R.id.onlyMc);
         autoMc = findViewById(R.id.autoMc);
 
@@ -105,6 +111,20 @@ public class MainActivity extends Activity {
                 float v = p / 100f;
                 areaYLabel.setText(String.format("%.2f", v));
                 prefs.edit().putFloat("area_y", v).apply();
+            }
+        });
+
+        float boost = prefs.getFloat("gain_boost", 1.60f);
+        nonlinear.setChecked(prefs.getBoolean("nonlinear", true));
+        boostSeek.setProgress(Math.max(0, Math.min(20, Math.round((boost - 1.0f) / 0.1f))));
+        boostLabel.setText(String.format("%.1fx на быстрых поворотах", boost));
+
+        nonlinear.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("nonlinear", c).apply());
+        boostSeek.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean u) {
+                float v = 1.0f + p * 0.1f;
+                boostLabel.setText(String.format("%.1fx на быстрых поворотах", v));
+                prefs.edit().putFloat("gain_boost", v).apply();
             }
         });
 

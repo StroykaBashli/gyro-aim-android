@@ -76,6 +76,11 @@ public class OverlayService extends Service implements SensorEventListener {
     private float swipeAreaX = 0.68f;
     private float swipeAreaY = 0.48f;
     private float[] bias = new float[]{0f, 0f, 0f};
+    private boolean nonlinearEnabled = true;
+    private float gainPrecision = 0.70f;
+    private float gainBoost = 1.60f;
+    private float gainKnee = 60f;
+    private long lastSensorEventMs = 0;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -169,6 +174,9 @@ public class OverlayService extends Service implements SensorEventListener {
         float by = prefs.getFloat("bias_y", 0f);
         float bz = prefs.getFloat("bias_z", 0f);
         bias = GyroCalibration.clampBias(new float[]{bx, by, bz}, 0.5f);
+        nonlinearEnabled = prefs.getBoolean("nonlinear", true);
+        gainPrecision = prefs.getFloat("gain_precision", 0.70f);
+        gainBoost = prefs.getFloat("gain_boost", 1.60f);
         GyroAimService.applySettings(onlyInMinecraft, autoEnableInMinecraft, swipeAreaX, swipeAreaY);
     }
 
@@ -202,8 +210,9 @@ public class OverlayService extends Service implements SensorEventListener {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
-        params.x = 40;
-        params.y = 260;
+        SharedPreferences pp = getSharedPreferences("gyroaim", MODE_PRIVATE);
+        params.x = pp.getInt("bubble_x", 40);
+        params.y = pp.getInt("bubble_y", 260);
 
         bubble.setOnTouchListener(new View.OnTouchListener() {
             private int initialX;
@@ -235,6 +244,10 @@ public class OverlayService extends Service implements SensorEventListener {
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
+                        getSharedPreferences("gyroaim", MODE_PRIVATE).edit()
+                                .putInt("bubble_x", params.x)
+                                .putInt("bubble_y", params.y)
+                                .apply();
                         long dt = System.currentTimeMillis() - touchDownTime;
                         if (!moved) {
                             if (dt > 700) {
@@ -398,6 +411,8 @@ public class OverlayService extends Service implements SensorEventListener {
             return;
         }
         long nowMs = System.currentTimeMillis();
+        if (lastSensorEventMs != 0 && nowMs - lastSensorEventMs > 1000) resetMotionState();
+        lastSensorEventMs = nowMs;
         if (nowMs - lastDispatchMs > 1000) loadSettings();
 
         if (event.sensor.getType() == Sensor.TYPE_GAME_ROTATION_VECTOR
@@ -443,7 +458,12 @@ public class OverlayService extends Service implements SensorEventListener {
         }
 
         float pxPerDegreeBase = 14.0f;
-        float[] swipe = GyroMath.ratesToSwipe(yawRate, pitchRate, dt, sensitivity, pxPerDegreeBase, invertX, invertY);
+        float gain = sensitivity;
+        if (nonlinearEnabled) {
+            float absRateDeg = (float) Math.toDegrees((double) Math.hypot(yawRate, pitchRate));
+            gain *= GyroMath.nonlinearGain(absRateDeg, gainPrecision, gainBoost, gainKnee);
+        }
+        float[] swipe = GyroMath.ratesToSwipe(yawRate, pitchRate, dt, gain, pxPerDegreeBase, invertX, invertY);
         float dx = swipe[0] * sensX;
         float dy = swipe[1] * sensY;
 

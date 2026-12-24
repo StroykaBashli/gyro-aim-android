@@ -100,6 +100,22 @@ public final class GyroMath {
         return new float[]{yawRate, pitchRate};
     }
 
+
+    /**
+     * Non-linear gain for gyro aim: precise on slow tilts, fast on quick turns.
+     * gain(rate) = precision + (boost - precision) * (1 - exp(-rate / knee))
+     *
+     * @param absRateDegPerSec absolute angular rate in degrees/second
+     * @param precision        gain at very slow movement (e.g. 0.7)
+     * @param boost            max gain at fast turns (e.g. 1.5)
+     * @param kneeDegPerSec    rate at which gain reaches ~63% of the boost range
+     */
+    public static float nonlinearGain(float absRateDegPerSec, float precision, float boost, float kneeDegPerSec) {
+        if (kneeDegPerSec <= 0f) return 1f;
+        float t = (float) (1.0 - Math.exp(-Math.max(0f, absRateDegPerSec) / kneeDegPerSec));
+        return precision + (boost - precision) * t;
+    }
+
     /**
      * Compute delta angle handling wrap-around at +/-180 degrees.
      */
