@@ -21,7 +21,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Камера в Minecraft от наклона самого телефона  •  v2.1"
+            android:text="Камера в Minecraft от наклона самого телефона  •  v2.6"
             android:textColor="#9CC9FF"
             android:textSize="14sp"
             android:paddingTop="4dp"
@@ -34,8 +34,8 @@
             android:text="Статус: ..."
             android:textColor="#E6F1FF"
             android:textSize="15sp"
-            android:background="#1A2330"
-            android:padding="14dp"
+            android:background="@drawable/card"
+            android:padding="16dp"
             android:lineSpacingExtra="3dp" />
 
         <TextView
@@ -47,10 +47,11 @@
             android:textColor="#FFFFFF"
             android:textSize="15sp"
             android:textStyle="bold"
-            android:background="#2E7D32"
-            android:padding="12dp" />
+            android:background="@drawable/card_accent"
+            android:padding="14dp" />
 
         <Button
+            style="@style/GyroButton"
             android:id="@+id/btnAccessibility"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -58,6 +59,7 @@
             android:text="1. Включить спец. возможности (Gyro Aim)" />
 
         <Button
+            style="@style/GyroButton"
             android:id="@+id/btnOverlay"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -65,6 +67,7 @@
             android:text="2. Разрешить показ поверх игр" />
 
         <Button
+            style="@style/GyroButton"
             android:id="@+id/btnStart"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -72,6 +75,7 @@
             android:text="3. Запустить плавающую кнопку" />
 
         <Button
+            style="@style/GyroButton"
             android:id="@+id/btnOpenMc"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -79,6 +83,7 @@
             android:text="Открыть Minecraft" />
 
         <Button
+            style="@style/GyroButton"
             android:id="@+id/btnStop"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -86,6 +91,7 @@
             android:text="Остановить" />
 
         <Button
+            style="@style/GyroButton"
             android:id="@+id/btnPickGame"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -93,6 +99,7 @@
             android:text="Выбрать игру (для неофициальной версии)" />
 
         <Button
+            style="@style/GyroButton"
             android:id="@+id/btnDiag"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -100,6 +107,7 @@
             android:text="🛠 Диагностика датчика" />
 
         <TextView
+            style="@style/GyroHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Основная чувствительность"
@@ -124,6 +132,7 @@
             android:textSize="14sp" />
 
         <TextView
+            style="@style/GyroHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Отдельно по осям X (поворот) / Y (наклон)"
@@ -163,6 +172,7 @@
             android:textSize="14sp" />
 
         <TextView
+            style="@style/GyroHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Мёртвая зона (анти-дрожание)"
@@ -187,6 +197,7 @@
             android:textSize="14sp" />
 
         <TextView
+            style="@style/GyroHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Сглаживание (выше = плавнее, но с задержкой)"
@@ -226,6 +237,7 @@
             android:textColor="#FFFFFF" />
 
         <TextView
+            style="@style/GyroHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Стиль жеста (совместимость с MC)"
@@ -280,6 +292,7 @@
             android:textSize="14sp" />
 
         <TextView
+            style="@style/GyroHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Положение зоны свайпа (если камера не крутится)"
@@ -326,6 +339,7 @@
             android:textSize="14sp" />
 
         <Button
+            style="@style/GyroButton"
             android:id="@+id/btnPresetFast"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -333,6 +347,7 @@
             android:text="Профиль: быстрый поворот" />
 
         <Button
+            style="@style/GyroButton"
             android:id="@+id/btnPresetBalanced"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -340,6 +355,7 @@
             android:text="Профиль: сбалансированный" />
 
         <Button
+            style="@style/GyroButton"
             android:id="@+id/btnPresetPrecise"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -347,6 +363,7 @@
             android:text="Профиль: точный прицел" />
 
         <TextView
+            style="@style/GyroHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Какие оси наклона использовать"
@@ -362,6 +379,7 @@
             android:entries="@array/axis_modes" />
 
         <TextView
+            style="@style/GyroHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Частота опроса датчика"
@@ -377,6 +395,7 @@
             android:entries="@array/sensor_rates" />
 
         <TextView
+            style="@style/GyroHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Быстрая смена зоны свайпа"
@@ -392,6 +411,7 @@
             android:paddingTop="4dp">
 
             <Button
+            style="@style/GyroButton"
                 android:id="@+id/btnZoneCenter"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -399,6 +419,7 @@
                 android:text="Центр" />
 
             <Button
+            style="@style/GyroButton"
                 android:id="@+id/btnZoneRight"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -407,6 +428,7 @@
                 android:text="Справа" />
 
             <Button
+            style="@style/GyroButton"
                 android:id="@+id/btnZoneLeft"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -431,6 +453,7 @@
             android:textColor="#FFFFFF" />
 
         <TextView
+            style="@style/GyroHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Как пользоваться"
@@ -442,9 +465,11 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="1) Включи пункты 1 и 2.\n2) Нажми «Запустить плавающую кнопку».\n3) Открой свою версию Minecraft (сенсорное управление).\n4) Нажми плавающую кнопку — «ГИРО: ВКЛ».\n5) Поворачивай/наклоняй сам телефон — камера поворачивается.\n\nКнопка:\n• Тап — вкл/пауза\n• Двойной тап — калибровка смещения гироскопа (держи неподвижно ~1 сек, убирает дрейф)\n• Долгое нажатие — закрыть\n• Перетаскивание — переместить\n\nТакже есть кнопки в уведомлении: ВКЛ/Пауза и Стоп."
+            android:text="1) Включи пункты 1 и 2.\n2) Нажми «Запустить плавающую кнопку».\n3) Открой свою версию Minecraft (сенсорное управление).\n4) Нажми плавающую кнопку — «ГИРО: ВКЛ».\n5) Поворачивай/наклоняй сам телефон — камера поворачивается.\n\nКнопка:\n• Тап — вкл/пауза\n• Двойной тап — калибровка смещения гироскопа (держи неподвижно ~1 сек, убирает дрейф)\n• Долгое нажатие — закрыть\n• Перетаскивание — переместить\n\nВ уведомлении: ВКЛ/Пауза, Стоп, «⇄ X» и «⇅ Y» (сменить направление не выходя из игры), «Калибр» (сбросить дрейф, держи телефон неподвижно ~1 сек)."
+            android:background="@drawable/card"
             android:textColor="#C7D5E3"
             android:textSize="13sp"
+            android:padding="14dp"
             android:lineSpacingExtra="4dp"
             android:paddingTop="6dp"
             android:paddingBottom="24dp" />
