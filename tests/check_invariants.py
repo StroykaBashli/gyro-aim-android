@@ -1,0 +1,39 @@
+"""Guard against regressions that previously broke the app on real devices."""
+import re
+import sys
+
+MANIFEST = "/home/nikvaisis/gyro-mod/GyroAim/AndroidManifest.xml"
+CONFIG = "/home/nikvaisis/gyro-mod/GyroAim/res/xml/accessibility_service_config.xml"
+
+errors = []
+m = open(MANIFEST).read()
+c = open(CONFIG).read()
+
+if 'android:name=".GyroAimService"' not in m:
+    errors.append("Accessibility service missing")
+svc = re.search(r'<service\s+android:name="\.GyroAimService".*?/>', m, re.S)
+if svc:
+    block = svc.group(0)
+    if 'android:exported="true"' not in block:
+        errors.append("GyroAimService must be exported=true")
+    if 'android.permission.BIND_ACCESSIBILITY_SERVICE' not in block:
+        errors.append("GyroAimService missing BIND_ACCESSIBILITY_SERVICE permission")
+if 'android:canPerformGestures="true"' not in c:
+    errors.append("canPerformGestures must be true")
+if 'android:canRetrieveWindowContent="true"' not in c:
+    errors.append("canRetrieveWindowContent must be true")
+if 'com.mojang.minecraftpe' in m:
+    errors.append("Official package must not be hardcoded as a dependency")
+if 'android.permission.HIGH_SAMPLING_RATE_SENSORS' not in m:
+    errors.append("HIGH_SAMPLING_RATE_SENSORS permission missing")
+code = re.search(r'android:versionCode="(\d+)"', m)
+name = re.search(r'android:versionName="([^"]+)"', m)
+if not code or not name:
+    errors.append("versionCode/versionName missing")
+
+if errors:
+    print("INVARIANT FAILURES:")
+    for e in errors:
+        print(" -", e)
+    sys.exit(1)
+print("Manifest/config invariants: OK (v%s, code %s)" % (name.group(1), code.group(1)))

@@ -242,21 +242,17 @@ public class OverlayService extends Service implements SensorEventListener {
         } else {
             b = new Notification.Builder(this);
         }
-        PendingIntent flipXPi = PendingIntent.getBroadcast(this, 3,
-                new Intent(this, GyroControlReceiver.class).setAction(GyroControlReceiver.ACTION_FLIP_X), flags);
-        PendingIntent flipYPi = PendingIntent.getBroadcast(this, 4,
-                new Intent(this, GyroControlReceiver.class).setAction(GyroControlReceiver.ACTION_FLIP_Y), flags);
-        PendingIntent calibPi = PendingIntent.getBroadcast(this, 5,
-                new Intent(this, GyroControlReceiver.class).setAction(GyroControlReceiver.ACTION_CALIB), flags);
+        // Android shows at most 3 compact actions: keep the most important ones visible.
+        // Direction flips and calibration live in the "Управление" popup.
+        PendingIntent controlsPi = PendingIntent.getActivity(this, 3,
+                new Intent(this, GyroControlActivity.class), flags);
 
         b.setContentTitle("Gyro Aim · " + status)
          .setContentText("Наклоняй телефон, чтобы поворачивать камеру в Minecraft")
          .setSmallIcon(android.R.drawable.ic_menu_compass)
          .setOngoing(true)
          .addAction(android.R.drawable.ic_media_play, GyroAimService.isEnabled() ? "Пауза" : "ВКЛ", togglePi)
-         .addAction(android.R.drawable.ic_menu_rotate, "⇄ X", flipXPi)
-         .addAction(android.R.drawable.ic_menu_rotate, "⇅ Y", flipYPi)
-         .addAction(android.R.drawable.ic_menu_compass, "Калибр", calibPi)
+         .addAction(android.R.drawable.ic_menu_manage, "Управление", controlsPi)
          .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Стоп", stopPi);
         return b.build();
     }

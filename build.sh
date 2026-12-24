@@ -8,6 +8,9 @@ ROOT=/home/nikvaisis/gyro-mod
 BUILD=$PROJ/build
 VERSION=$(python3 -c "import re;print(re.search(r'android:versionName=\"([^\"]+)\"', open('$PROJ/AndroidManifest.xml').read()).group(1))")
 
+echo "== manifest invariants =="
+python3 "$ROOT/tests/check_invariants.py"
+
 echo "== unit tests =="
 rm -rf "$ROOT/.test-classes"
 mkdir -p "$ROOT/.test-classes"

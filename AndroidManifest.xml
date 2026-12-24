@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.gyroaim"
-    android:versionCode="21"
-    android:versionName="3.0">
+    android:versionCode="22"
+    android:versionName="3.1">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
@@ -49,6 +49,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Floating gyro toggle overlay for game control" />
         </service>
+
+        <activity
+            android:name=".GyroControlActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Dialog"
+            android:label="Gyro Aim — управление" />
 
         <activity
             android:name=".DiagnosticsActivity"

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="18dp"
+    android:background="#0F141A">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="🌀 Gyro Aim · быстрое управление"
+        android:textColor="#FFFFFF"
+        android:textSize="19sp"
+        android:textStyle="bold"
+        android:paddingBottom="6dp" />
+
+    <TextView
+        android:id="@+id/controlStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#9CC9FF"
+        android:textSize="13sp"
+        android:background="@drawable/card_accent"
+        android:padding="10dp" />
+
+    <Button
+        android:id="@+id/btnFlipX"
+        style="@style/GyroButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="⇄ X — перевернуть горизонталь" />
+
+    <Button
+        android:id="@+id/btnFlipY"
+        style="@style/GyroButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="⇅ Y — перевернуть вертикаль" />
+
+    <Button
+        android:id="@+id/btnCalibrate"
+        style="@style/GyroButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Калибр — убрать дрейф (1 сек неподвижно)" />
+
+    <Button
+        android:id="@+id/btnToggle"
+        style="@style/GyroButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Пауза" />
+
+    <Button
+        android:id="@+id/btnClose"
+        style="@style/GyroButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Закрыть" />
+</LinearLayout>
