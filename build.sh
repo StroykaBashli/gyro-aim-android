@@ -14,6 +14,7 @@ mkdir -p "$ROOT/.test-classes"
 javac -source 1.8 -target 1.8 -d "$ROOT/.test-classes" \
   "$PROJ/src/com/gyroaim/GyroMath.java" \
   "$PROJ/src/com/gyroaim/GyroCalibration.java" \
+  "$PROJ/src/com/gyroaim/GyroFusion.java" \
   "$ROOT/tests/GyroMathTest.java"
 java -cp "$ROOT/.test-classes" GyroMathTest
 

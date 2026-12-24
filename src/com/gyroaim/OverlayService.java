@@ -51,6 +51,8 @@ public class OverlayService extends Service implements SensorEventListener {
 
     // rotation-vector fallback state
     private final float[] rotationMatrix = new float[9];
+    private final float[] latestRotation = new float[9];
+    private boolean hasRotationMatrix = false;
     private final float[] orientation = new float[3];
     private float lastYawDeg = 0f;
     private float lastPitchDeg = 0f;
@@ -334,21 +336,22 @@ public class OverlayService extends Service implements SensorEventListener {
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         if (sensorManager == null) return;
 
+        rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+        if (rotationSensor == null) rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (rotationSensor != null) {
+            sensorManager.registerListener(this, rotationSensor, SensorManager.SENSOR_DELAY_GAME);
+        }
+
         gyroSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
         if (gyroSensor != null) {
             sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME);
             usingRotationFallback = false;
+        } else if (rotationSensor != null) {
+            usingRotationFallback = true;
         } else {
-            rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
-            if (rotationSensor == null) rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-            if (rotationSensor != null) {
-                sensorManager.registerListener(this, rotationSensor, SensorManager.SENSOR_DELAY_GAME);
-                usingRotationFallback = true;
-            } else {
-                handler.post(() -> {
-                    if (bubble != null) bubble.setText("🌀 Нет гироскопа\nв устройстве");
-                });
-            }
+            handler.post(() -> {
+                if (bubble != null) bubble.setText("🌀 Нет гироскопа\nв устройстве");
+            });
         }
         updateBubbleText();
     }
@@ -397,9 +400,15 @@ public class OverlayService extends Service implements SensorEventListener {
         long nowMs = System.currentTimeMillis();
         if (nowMs - lastDispatchMs > 1000) loadSettings();
 
-        if (event.sensor.getType() == Sensor.TYPE_GYROSCOPE) handleGyro(event);
-        else if (event.sensor.getType() == Sensor.TYPE_GAME_ROTATION_VECTOR
-                || event.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) handleRotationVector(event);
+        if (event.sensor.getType() == Sensor.TYPE_GAME_ROTATION_VECTOR
+                || event.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
+            SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values);
+            System.arraycopy(rotationMatrix, 0, latestRotation, 0, 9);
+            hasRotationMatrix = true;
+            if (usingRotationFallback) handleRotationVector(event);
+        } else if (event.sensor.getType() == Sensor.TYPE_GYROSCOPE) {
+            handleGyro(event);
+        }
     }
 
     private void handleGyro(SensorEvent event) {
@@ -413,9 +422,19 @@ public class OverlayService extends Service implements SensorEventListener {
 
         float[] corrected = GyroCalibration.subtractBias(event.values, bias);
         int displayRotation = getDisplayRotation();
-        float[] mapped = GyroMath.mapGyroToYawPitch(corrected[0], corrected[1], corrected[2], displayRotation);
-        float yawRate = GyroMath.applyDeadzone(mapped[0], deadzone);
-        float pitchRate = GyroMath.applyDeadzone(mapped[1], deadzone);
+        float yawRateRaw;
+        float pitchRateRaw;
+        if (hasRotationMatrix) {
+            // True world-vertical yaw + display-horizontal pitch, independent of phone tilt/rotation.
+            yawRateRaw = GyroFusion.worldYawRate(latestRotation, corrected);
+            pitchRateRaw = GyroFusion.displayPitchRate(corrected, displayRotation);
+        } else {
+            float[] mapped = GyroFusion.fallbackYawPitch(corrected, displayRotation);
+            yawRateRaw = mapped[0];
+            pitchRateRaw = mapped[1];
+        }
+        float yawRate = GyroMath.applyDeadzone(yawRateRaw, deadzone);
+        float pitchRate = GyroMath.applyDeadzone(pitchRateRaw, deadzone);
 
         if (yawRate == 0f && pitchRate == 0f) {
             smoothDx = GyroMath.smooth(smoothDx, 0f, 0.3f);

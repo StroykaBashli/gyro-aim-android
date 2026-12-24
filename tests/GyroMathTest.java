@@ -1,5 +1,6 @@
 import com.gyroaim.GyroMath;
 import com.gyroaim.GyroCalibration;
+import com.gyroaim.GyroFusion;
 
 public class GyroMathTest {
     static int passed = 0;
@@ -110,6 +111,37 @@ public class GyroMathTest {
         float[] inp = GyroMath.mapGyroToYawPitch(0f, -(float)Math.toRadians(30), 0f, 1);
         float[] sw = GyroMath.ratesToSwipe(inp[0], inp[1], 1.0f, 1.0f, 14f, false, false);
         eq(sw[0], 420f, 1.0f, "pipeline landscape yaw 30deg -> 420px");
+
+        // GyroFusion: identity rotation (device == world, Z up), w = (0,0,1) => yaw 1
+        float[] idR = {1,0,0, 0,1,0, 0,0,1};
+        eq(GyroFusion.worldYawRate(idR, new float[]{0f, 0f, 1f}), 1f, 0.001f, "fusion yaw identity Z");
+        eq(GyroFusion.worldYawRate(idR, new float[]{1f, 0f, 0f}), 0f, 0.001f, "fusion yaw identity X zero");
+
+        // device Y mapped to world Z (upright portrait): R col1 = (0,0,1)
+        float[] uprightR = {1,0,0, 0,0,1, 0,-1,0}; // rows: (1,0,0),(0,0,1),(0,-1,0)
+        // With uprightR, row2 = (0,-1,0) so worldZ = -wy
+        eq(GyroFusion.worldYawRate(uprightR, new float[]{0f, 2f, 0f}), -2f, 0.001f, "fusion upright row2");
+
+        // displayRightVector for all rotations
+        float[] r0 = GyroFusion.displayRightVector(0);
+        eq(r0[0], 1f, 0.001f, "display right rot0 X");
+        float[] r1 = GyroFusion.displayRightVector(1);
+        eq(r1[1], 1f, 0.001f, "display right rot1 Y");
+        float[] r2 = GyroFusion.displayRightVector(2);
+        eq(r2[0], -1f, 0.001f, "display right rot2 -X");
+        float[] r3 = GyroFusion.displayRightVector(3);
+        eq(r3[1], -1f, 0.001f, "display right rot3 -Y");
+
+        // displayPitchRate
+        eq(GyroFusion.displayPitchRate(new float[]{0.5f, 0f, 0f}, 0), 0.5f, 0.001f, "pitch rot0 wx");
+        eq(GyroFusion.displayPitchRate(new float[]{0f, 0.5f, 0f}, 1), 0.5f, 0.001f, "pitch rot1 wy");
+        eq(GyroFusion.displayPitchRate(new float[]{-0.5f, 0f, 0f}, 2), 0.5f, 0.001f, "pitch rot2 -wx");
+        eq(GyroFusion.displayPitchRate(new float[]{0f, -0.5f, 0f}, 3), 0.5f, 0.001f, "pitch rot3 -wy");
+
+        // fallbackYawPitch upright portrait
+        float[] fb0 = GyroFusion.fallbackYawPitch(new float[]{0.3f, 0.7f, 0f}, 0);
+        eq(fb0[0], 0.7f, 0.001f, "fallback rot0 yaw wy");
+        eq(fb0[1], 0.3f, 0.001f, "fallback rot0 pitch wx");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);
