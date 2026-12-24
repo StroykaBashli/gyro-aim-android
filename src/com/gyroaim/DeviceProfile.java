@@ -31,33 +31,31 @@ public final class DeviceProfile {
     }
 
     /**
-     * Sensor sampling: Redmi Note 12's gyro comfortably delivers 100-200 Hz.
-     * On a 90 Hz panel, SENSOR_DELAY_FASTEST keeps per-frame tilt delta small
-     * and cancels out quantization of swipe steps.
+     * HyperOS 2 Game Turbo aggressively kills processes with high-rate sensor wakeups.
+     * SENSOR_DELAY_GAME (~50 Hz) is the balanced setting for Redmi Note 12:
+     * enough for smooth 90 Hz camera motion without flooding the input pipeline.
      */
     public static int recommendedSensorRate(boolean xiaomi, float refreshHz) {
-        if (xiaomi || refreshHz >= 85f) return RATE_MAX;
         return RATE_GAME;
     }
 
     /**
      * Minimum spacing between dispatched accessibility gestures.
-     * Aligning to the display frame avoids queued/cancelled strokes on HyperOS:
-     * 90 Hz -> 9 ms, 60 Hz -> 15 ms, 120 Hz -> 8 ms (clamped to 8 ms).
+     * Do not flood HyperOS with sub-frame strokes: 90 Hz -> 12 ms, 60 Hz -> 17 ms.
      */
     public static int recommendedGestureIntervalMs(float refreshHz) {
         float hz = refreshHz;
         if (!(hz >= 30f && hz <= 240f)) hz = 60f;
-        return Math.max(8, Math.min(20, Math.round(1000f / hz) - 2));
+        return Math.max(12, Math.min(24, Math.round(1000f / hz)));
     }
 
-    /** Lower latency on 90 Hz panels; heavier smoothing only on 60 Hz screens. */
+    /** Balanced smoothing: fewer jittery strokes, less chance of gesture cancellation. */
     public static float recommendedSmoothing(boolean xiaomi, float refreshHz) {
-        return (xiaomi || refreshHz >= 85f) ? 0.45f : 0.55f;
+        return 0.55f;
     }
 
-    /** Smaller deadzone with high-rate gyro removes the "sticky start" feeling. */
+    /** Default deadzone absorbs idle gyro bias without automatic calibration. */
     public static float recommendedDeadzone(boolean xiaomi, float refreshHz) {
-        return (xiaomi || refreshHz >= 85f) ? 0.07f : 0.08f;
+        return 0.08f;
     }
 }

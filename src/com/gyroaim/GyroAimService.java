@@ -82,6 +82,7 @@ public class GyroAimService extends AccessibilityService {
     public void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        logGesture("спец. возможности подключены");
         minGestureGapMs = detectGestureGapMs();
         resetGestureState();
         refreshForegroundPackage();
@@ -232,6 +233,7 @@ public class GyroAimService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        logGesture("спец. возможности отключены");
         instance = null;
         enabled = false;
         super.onDestroy();

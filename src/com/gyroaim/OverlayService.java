@@ -167,6 +167,7 @@ public class OverlayService extends Service implements SensorEventListener {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        GyroAimService.logGesture("сервис оверлея запущен");
         startForegroundCompat();
         loadSettings();
         createBubble();
@@ -486,8 +487,12 @@ public class OverlayService extends Service implements SensorEventListener {
         sensorManager.unregisterListener(this);
         rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
         if (rotationSensor == null) rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        // Rotation vector only needs UI-rate updates (~60 Hz) for world-vertical yaw;
+        // pairing it with FASTEST gyro doubles sensor wakeups and triggers HyperOS kills.
         if (rotationSensor != null) {
-            sensorManager.registerListener(this, rotationSensor, sensorRate);
+            sensorManager.registerListener(this, rotationSensor,
+                    sensorRate == SensorManager.SENSOR_DELAY_FASTEST
+                            ? SensorManager.SENSOR_DELAY_UI : sensorRate);
         }
 
         gyroSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
@@ -558,10 +563,13 @@ public class OverlayService extends Service implements SensorEventListener {
 
         if (event.sensor.getType() == Sensor.TYPE_GAME_ROTATION_VECTOR
                 || event.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
-            SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values);
-            System.arraycopy(rotationMatrix, 0, latestRotation, 0, 9);
-            hasRotationMatrix = true;
-            if (usingRotationFallback) handleRotationVector(event);
+            if (usingRotationFallback) {
+                handleRotationVector(event);
+            } else {
+                SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values);
+                System.arraycopy(rotationMatrix, 0, latestRotation, 0, 9);
+                hasRotationMatrix = true;
+            }
         } else if (event.sensor.getType() == Sensor.TYPE_GYROSCOPE) {
             handleGyro(event);
         }
