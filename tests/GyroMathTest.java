@@ -277,6 +277,26 @@ public class GyroMathTest {
         ok("com.a,com.b".equals(TargetMatcher.addCandidate("com.a", "com.b")), "addCandidate appends");
         ok("com.a".equals(TargetMatcher.addCandidate("com.a", "COM.A")), "addCandidate dedups case-insensitively");
         ok("".equals(TargetMatcher.addCandidate("", "")), "addCandidate ignores empty");
+
+        // fitStroke edge cases: tiny screen and large margins
+        float[] tiny = GyroMath.fitStroke(50f, 50f, 30f, -30f, 100f, 100f, 40f);
+        ok(tiny[0] >= 25f && tiny[1] >= 25f && tiny[2] <= 75f && tiny[3] <= 75f,
+                "fitStroke tiny screen respects margin");
+        float[] big = GyroMath.fitStroke(540f, 960f, 900f, 900f, 1080f, 1920f, 24f);
+        ok(big[0] >= 24f && big[1] >= 24f && big[2] <= 1056f && big[3] <= 1896f,
+                "fitStroke oversized stroke stays inside screen");
+        eq(big[2] - big[0], big[3] - big[1], 0.01f, "fitStroke preserves 1:1 diagonal direction");
+        eq(GyroMath.sanitizeDt(-5L), 0.016f, 0.0001f, "sanitizeDt negative delta");
+        eq(GyroMath.sanitizeDt(200_000_000L), 0.016f, 0.0001f, "sanitizeDt long gap");
+        eq(GyroMath.sanitizeDt(10_000_000L), 0.01f, 0.0001f, "sanitizeDt normal");
+        float[] yawOnly = GyroMath.selectAxes(12f, -8f, GyroMath.AXIS_YAW_ONLY);
+        eq(yawOnly[0], 12f, 0.001f, "selectAxes yaw keeps X");
+        eq(yawOnly[1], 0f, 0.001f, "selectAxes yaw zeroes Y");
+        float[] pitchOnly = GyroMath.selectAxes(12f, -8f, GyroMath.AXIS_PITCH_ONLY);
+        eq(pitchOnly[0], 0f, 0.001f, "selectAxes pitch zeroes X");
+        eq(pitchOnly[1], -8f, 0.001f, "selectAxes pitch keeps Y");
+        eq(GyroMath.nonlinearGain(0f, 0.7f, 1.5f, 30f), 0.7f, 0.001f, "nonlinearGain at rest");
+        ok(GyroMath.nonlinearGain(120f, 0.7f, 1.5f, 30f) > 1.4f, "nonlinearGain fast turn boosted");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

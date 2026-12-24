@@ -52,6 +52,16 @@ public class GyroAimService extends AccessibilityService {
 
     public static void toggle() { setEnabled(!enabled); }
 
+    /** Drop any in-flight or queued gesture state (service reconnect, screen off/on). */
+    public static synchronized void resetGestureState() {
+        gestureBusy = false;
+        cancelStreak = 0;
+        synchronized (GyroAimService.class) {
+            pendingDx = 0f;
+            pendingDy = 0f;
+        }
+    }
+
     public static void applySettings(boolean onlyMc, boolean autoMc, float areaX, float areaY,
                                      float durScale, boolean shortStepMode, String targetPkg, String candidates) {
         onlyInMinecraft = onlyMc;
@@ -68,6 +78,7 @@ public class GyroAimService extends AccessibilityService {
     public void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        resetGestureState();
         refreshForegroundPackage();
     }
 
@@ -182,7 +193,7 @@ public class GyroAimService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
-        gestureBusy = false;
+        resetGestureState();
     }
 
     @Override

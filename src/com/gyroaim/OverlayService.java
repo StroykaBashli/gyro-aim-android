@@ -107,6 +107,9 @@ public class OverlayService extends Service implements SensorEventListener {
                 }
             } else if (Intent.ACTION_SCREEN_ON.equals(a) && pausedByScreenOff) {
                 pausedByScreenOff = false;
+                // Fresh sensor and gesture state prevents a camera jump after unlock.
+                resetMotionState();
+                GyroAimService.resetGestureState();
                 GyroAimService.setEnabled(true);
                 updateBubbleText();
                 updateNotification();
