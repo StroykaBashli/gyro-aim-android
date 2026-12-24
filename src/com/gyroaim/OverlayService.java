@@ -432,6 +432,9 @@ public class OverlayService extends Service implements SensorEventListener {
             Toast.makeText(this, "Калибровка смещения доступна только при наличии гироскопа", Toast.LENGTH_LONG).show();
             return;
         }
+        // Cancel any running auto-calibration so it cannot overwrite the fresh manual bias.
+        autoCalibrating = false;
+        autoCalibSamples.clear();
         calibrating = true;
         calibrationSamples.clear();
         calibrationStartMs = System.currentTimeMillis();

@@ -272,6 +272,7 @@ public class MainActivity extends Activity {
             if (!GyroAimService.isConnected()) {
                 Toast.makeText(this, "Сначала включи Gyro Aim в Спец. возможностях (кнопка 1). Без этого поворот не сработает.", Toast.LENGTH_LONG).show();
             }
+            GyroAimService.setEnabled(true);
             Intent svc = new Intent(this, OverlayService.class);
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc);
