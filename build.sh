@@ -16,6 +16,7 @@ javac -source 1.8 -target 1.8 -d "$ROOT/.test-classes" \
   "$PROJ/src/com/gyroaim/GyroCalibration.java" \
   "$PROJ/src/com/gyroaim/GyroFusion.java" \
   "$PROJ/src/com/gyroaim/TargetMatcher.java" \
+  "$PROJ/src/com/gyroaim/SwipeZones.java" \
   "$ROOT/tests/GyroMathTest.java"
 java -cp "$ROOT/.test-classes" GyroMathTest
 

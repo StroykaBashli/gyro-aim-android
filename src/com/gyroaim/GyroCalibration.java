@@ -57,6 +57,13 @@ public final class GyroCalibration {
         return out;
     }
 
+    /** True when all three gyro axes are within the stationary threshold (rad/s). */
+    public static boolean isStationary(float[] sample, float maxRateRadPerSec) {
+        if (sample == null || sample.length < 3) return false;
+        return Math.max(Math.abs(sample[0]),
+                Math.max(Math.abs(sample[1]), Math.abs(sample[2]))) <= maxRateRadPerSec;
+    }
+
     /** Clamp stored bias so a bad calibration cannot break control. */
     public static float[] clampBias(float[] bias, float maxAbs) {
         float[] out = new float[3];

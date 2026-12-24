@@ -23,6 +23,8 @@ public class GyroAimService extends AccessibilityService {
     private static long watchdogResetCount = 0L;
     private static long completedCount = 0L;
     private static long cancelledCount = 0L;
+    private static int cancelStreak = 0;
+    private static long cancelStreakStartMs = 0L;
     private static final java.util.ArrayDeque<String> gestureLog = new java.util.ArrayDeque<>();
 
     // Settings controlled by preferences / notification actions
@@ -162,7 +164,7 @@ public class GyroAimService extends AccessibilityService {
                 log.isEmpty() ? "пока нет" : log.trim());
     }
 
-    private static void logGesture(String entry) {
+    public static void logGesture(String entry) {
         synchronized (GyroAimService.class) {
             gestureLog.addLast(entry);
             while (gestureLog.size() > 8) gestureLog.removeFirst();
@@ -292,15 +294,38 @@ public class GyroAimService extends AccessibilityService {
                 public void onCompleted(GestureDescription gestureDescription) {
                     synchronized (GyroAimService.class) {
                         completedCount++;
+                        cancelStreak = 0;
                         gestureBusy = false;
                     }
                     flushSwipe();
                 }
                 @Override
                 public void onCancelled(GestureDescription gestureDescription) {
+                    boolean shift;
+                    float[] next;
                     synchronized (GyroAimService.class) {
                         cancelledCount++;
                         gestureBusy = false;
+                        long t = System.currentTimeMillis();
+                        if (t - cancelStreakStartMs > 5000L) {
+                            cancelStreak = 0;
+                            cancelStreakStartMs = t;
+                        }
+                        cancelStreak++;
+                        shift = cancelStreak >= 3;
+                        next = shift ? SwipeZones.nextZone(swipeAreaX, swipeAreaY) : null;
+                        if (shift) {
+                            cancelStreak = 0;
+                            swipeAreaX = next[0];
+                            swipeAreaY = next[1];
+                            logGesture("авто-сдвиг зоны -> " + String.format("%.2f,%.2f", next[0], next[1]));
+                        }
+                    }
+                    if (shift) {
+                        OverlayService.saveZone(next[0], next[1]);
+                        android.widget.Toast.makeText(svc, String.format(
+                                "Gyro Aim: зона свайпа сдвинута (%.2f / %.2f) — проверь камеру",
+                                next[0], next[1]), android.widget.Toast.LENGTH_SHORT).show();
                     }
                 }
             }, null);

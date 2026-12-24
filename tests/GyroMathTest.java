@@ -2,6 +2,7 @@ import com.gyroaim.GyroMath;
 import com.gyroaim.GyroCalibration;
 import com.gyroaim.GyroFusion;
 import com.gyroaim.TargetMatcher;
+import com.gyroaim.SwipeZones;
 
 public class GyroMathTest {
     static int passed = 0;
@@ -209,6 +210,21 @@ public class GyroMathTest {
         float[] ap = GyroMath.selectAxes(12f, -7f, GyroMath.AXIS_PITCH_ONLY);
         eq(ap[0], 0f, 0.001f, "axis pitch-only dx zero");
         eq(ap[1], -7f, 0.001f, "axis pitch-only dy");
+
+        // Stationary detection and adaptive swipe zones
+        ok(GyroCalibration.isStationary(new float[]{0.01f, -0.02f, 0.03f}, 0.12f),
+                "stationary sample detected");
+        ok(!GyroCalibration.isStationary(new float[]{0.5f, 0f, 0f}, 0.12f),
+                "moving sample not stationary");
+        ok(!GyroCalibration.isStationary(new float[]{0f, 0f}, 0.12f),
+                "short sample rejected");
+        ok(SwipeZones.nearestIndex(0.68f, 0.48f) == 0, "nearest default zone");
+        ok(SwipeZones.nearestIndex(0.50f, 0.50f) == 1, "nearest center zone");
+        float[] zn = SwipeZones.nextZone(0.68f, 0.48f);
+        eq(zn[0], 0.50f, 0.001f, "next zone x");
+        eq(zn[1], 0.50f, 0.001f, "next zone y");
+        float[] zn2 = SwipeZones.nextZone(zn[0], zn[1]);
+        eq(zn2[0], 0.32f, 0.001f, "third zone x");
         System.out.println("---");
         System.out.println("Passed: " + passed + " Failed: " + failed);
         if (failed > 0) System.exit(1);

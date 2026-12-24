@@ -170,8 +170,9 @@ public class MainActivity extends Activity {
             }
         });
 
+        if (!prefs.contains("invert_y")) prefs.edit().putBoolean("invert_y", true).apply();
         invertX.setChecked(prefs.getBoolean("invert_x", false));
-        invertY.setChecked(prefs.getBoolean("invert_y", false));
+        invertY.setChecked(prefs.getBoolean("invert_y", true));
         axisSpinner.setSelection(Math.max(0, Math.min(2, prefs.getInt("axis_mode", 0))));
         rateSpinner.setSelection(Math.max(0, Math.min(2, prefs.getInt("sensor_rate", 1))));
         axisSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
